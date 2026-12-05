@@ -3973,3 +3973,34 @@ senkronize olması.
   tekrarlandığında yalnızca eksik notu gönderiyor. v3→v4 migration gerçek bir
   v3 dosyası yaratılıp uygulamanın açılış yolundan geçirilerek denendi.
 
+
+### Faz B: `RULES.md` kaldırıldı, benzersiz dört kuralı taşındı
+
+238 satırdı, "her oturumun başında okunur" diyordu ve depoda ona **sıfır**
+atıf vardı: ne `CLAUDE.md`'nin okuma listesinde, ne başka bir yerde. Okunmayan
+bir kural dosyası zararsız değil — bir gün okunursa bayat hâliyle okunur.
+
+Kural kural karşılaştırıldı (`CLAUDE.md`, `CONTRIBUTING.md`, `plan.md`, CI ve
+GitHub'ın canlı koruma ayarı):
+
+| Kural | Ne çıktı |
+| - | - |
+| Okuma sırası, belge güncelleme, ADR'siz karar yok, CI komutları | Başka yerde zaten yazılı (üçüncü kopya) |
+| Dal adı `feat/…`, `fix/…` | Uygulamayla çelişiyor: `kept-recordings`, `pin-and-watch` |
+| "En az 1 onay" | **Yanlış**: korumada onay şartı yok ve olmamalı (tek geliştirici kendi PR'ını onaylayamaz) |
+| `git commit -s`, DCO App etkin olmalı | Bayat: imzayı hook atıyor, zorunlu olan `dco` workflow'u |
+| Önce yerelde `release.sh`, sonra tag | Bayat: tag atılır, workflow çalıştırır (ADR-0017) |
+| Commit gövdesinde etkilenen dosya listesi | Hiçbir commit'te yok |
+| CI tablosu | `dco` işi yok; Flutter listesi `dart format` denetimini atlıyor |
+| İnsan işleri tablosu | `durum.md`'nin kopyası; ikisi yapılmış |
+| ADR şablonu | Gerçek başlıktan eksik (`Amends`, `Amended by` yok); 39 kayıt örnek |
+
+**Taşınan dört şey** — yalnız orada yazılı ve doğru olanlar:
+
+- Commit tip önekleri ve squash merge → `CONTRIBUTING.md`, "Commits and
+  merging".
+- `vendor/` yalnızca `go mod vendor` ile değişir → `CONTRIBUTING.md`.
+- "Test yazmadan kod yazılmaz (TDD tercih edilir)" → `CLAUDE.md` §4, aynen.
+- Biten işte `plan.md` kutusunu işaretle → `CLAUDE.md` §4.
+
+Dosya git geçmişinde duruyor (`4c4a81f`).
