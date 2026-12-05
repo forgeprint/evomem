@@ -3869,3 +3869,107 @@ geçiyor. Olağan bir hata hâlâ bekliyor ve `abandoned` işaretlenmiyor, yani
 kalıcı durum ayrıştırıldı, her şeyden vazgeçilmedi. Yaşlandırma yardımcısı
 deponun `created_at`'i koruduğunu doğruluyor — `Create` verilen değeri
 tutuyor, `Update` o kolonu hiç yazmıyor ve bu da öyle anlaşıldı.
+
+## 2026-12-05 — Ajan talimat katmanı deponun gerçeğiyle hizalandı
+
+Başka bir oturumun dışarıdan (kod okumadan) çıkardığı dört bulgu burada
+doğrulandı: skill'ler depoyla çelişiyor, çelişkinin çözümü bir karar,
+`RULES.md` sahipsiz, devir notu talimat dosyasından büyük. **Dördü de doğru.**
+Uygulama koduna dokunulmadı; dal `instruction-layer`, `origin/main`'den
+(975027f) açıldı, push edilmedi.
+
+### Faz A: `durum.md` anlık görüntüye geri döndü
+
+514 satırdı; **164** oldu. Yarısı "Sırada — kod" başlığı altında birikmiş
+tarihti: beş maddenin dördü "(tamam)", ardından ~180 satır "X tamam (ADR-N)"
+paragrafı. Dosya "her oturum üzerine yazılır" diyordu ve yazılmıyordu —
+üstüne ekleniyordu.
+
+Kısalıktan önemlisi **bayattı**, ve her oturumun ilk okuduğu dosya olduğu
+için bayatlığı talimat gibi okunuyordu:
+
+- "Transkripsiyon dili `tr` olarak sabit" ve "başarısızlık sonsuza kadar
+  yeniden deneniyor" — ADR-0039 ikisini de tersine çevirmişti.
+- "Sırada [SEN]: dal koruması" ile aynı dosyada "`main` korumalı".
+- "`plan.md`'deki kutular işaretli" — beş yapılmış iş işaretsizdi.
+- Başlık 2026-10-10 diyordu; ADR-0037/0038/0039 hiç yansımamıştı.
+
+**Kural, dosyanın başına yazıldı:** bir madde "tamam" olunca `durum.md`'den
+silinir; anlatısı burada ve ADR'dedir. Sürüm numaraları ve test sayıları da
+çıkarıldı — dependabot birini, her commit ötekini bayatlatıyor.
+
+**Hiçbir şey kaybolmadı, grep'le denetlendi.** Silinen paragrafların her
+birinin ayırt edici terimi (`Logbook`, `on Object`, `describeMicrophone`,
+`ProjectMemory`, `databaseFactoryFfiWebNoWebWorker`, `nextPageToken`,
+`was_tainted`, `remote_updated_at`, …) bu dosyada ya da bir ADR'de geçiyor.
+Karşılığı olmayan tek şey toplu onay ölçümüydü (10 not, `tainted` 0) — açık
+bir karar olduğu için `durum.md`'de kaldı. Doğrulama dökümü aşağıya aynen
+taşındı.
+
+`plan.md`: yapılmış beş kutu ADR atfıyla işaretlendi, yinelenen "küme
+düzenleme" satırı silindi, ADR-0032…0039'un işleri eklendi. Faz 3'ün ses
+kutusu işaretlendi ama **"background-ready" yapılmadı** ve bu yanına yazıldı:
+ne `UIBackgroundModes` ne `FOREGROUND_SERVICE` var. Açık tek kutu kümelerin
+senkronize olması.
+
+### Doğrulama kaydı (2026-10-12 itibarıyla, `durum.md`'den taşındı)
+
+**Gerçekten çalıştığı görüldü:**
+
+- SQLite deposu, FTS5 arama, eşzamanlı yazma — 384 Go testi
+- MCP, iki protokol dönemi de, derlenmiş ikiliyle gerçek JSON-RPC satırlarıyla
+- HTTP girişinin üç yolu, `curl` ile, kimlik doğrulama hataları dahil
+- PostgreSQL transportu, Docker'da gerçek PostgreSQL 17'ye karşı 10 test
+- Öneri/inceleme akışı, ajan gözünden ve insan gözünden
+- **Ses yükleme → döküm → silme**: derlenmiş ikiliyle uçtan uca; yükleme 204,
+  dosya `audio/<id>.ogg` olarak 0600 izniyle yazıldı, döküm içeriği
+  değiştirdi, `evomem delete` dosyayı da götürdü, dizin boş kaldı. Hatalı
+  istekler: bozuk id / yol denemesi / olmayan not / eksik parametre → 400,
+  yanlış token → 401
+- **Ses dökümü (Telegram yolu)**: sahte bir OpenAI-uyumlu servis ve sahte bir Bot API ile
+  uçtan uca — derlenmiş ikiliyle, gerçek HTTP; `getFile` bir kez gerçek
+  Telegram'a da gitti ve `Unauthorized` döndü (hata yolu ve token gizleme
+  doğrulandı)
+- **Flutter mobil**: sqflite persistence, sync, settings, ses kaydı, kümeler (okuma ve düzenleme), proje seçimi, günlük, ses çalma, cihaz token'ları — 147 test,
+  `flutter analyze` temiz, web release build'i geçiyor
+- **Kümeler uçtan uca, tarayıcıda**: ajan MCP ile iki notu grupladı → Go
+  sunucusu `GET /clusters` ile verdi → Flutter web uygulaması listeledi ve
+  detayında notları kaynaklarıyla (`jira`, `mobile`) gösterdi. Ayarlar
+  arayüzden girildi, CORS gerçek tarayıcıda çalıştı.
+- **Sunucu tarafı kümeleme uçtan uca, tarayıcıda**: model panelden bağlandı,
+  anahtar alanı temizlendi, "Group notes" düğmesi ancak o zaman belirdi,
+  basıldı → `POST /organize` 200 → sahte OpenAI-uyumlu sunucu doğru kabloyu
+  gördü (Bearer, model adı, system+user, `json_object`,
+  `max_completion_tokens`, `max_tokens` yok) → üç not tek kümeye girdi.
+  Uydurulmuş id düştü; anahtar veritabanında düz metin değil.
+- **Tarayıcıda ses kaydının altyapısı** (ADR-0029): `blob:` URL hem `fetch`
+  hem `XMLHttpRequest` ile okunuyor ve `content-type`'ı veriyor — gerçek
+  tarayıcıda ölçüldü, yani `package:http` yetiyor. Yükleme artık gerçek
+  medya tipini gönderiyor. **Tarayıcıda gerçek mikrofonla kayıt alındı** —
+  encoder'ın platforma göre seçilmesinden sonra (tarayıcıda Opus).
+- **Sunucu PostgreSQL'de, uçtan uca**: üç not `/ingest` ile yazıldı,
+  PostgreSQL'de 8 tablo ve notlar orada, sunucunun volume'unda SQLite dosyası
+  **yok**. Arama konteynerden gerçek depoya karşı: `veritabani` → `veritabanı`,
+  `dugum` → `düğüm`, `kilitlenmek` → hiçbir şey. `PUT` 200, `DELETE` 204,
+  mezar taşı düştü.
+- **Docker imajları temiz klondan**: `git archive HEAD` ile çıkarılmış bir
+  ağaçta hem sunucu hem web imajı derleniyor. Önce derlenmiyordu —
+  `pubspec.lock` gitignore'luydu ama Dockerfile onu kopyalıyordu; artık
+  commit'li.
+- **Docker uçtan uca**: `db` + `server` + `web` ayakta, sunucu 12 ucu
+  yayınladı, `/ingest` 201, `sync` notu PostgreSQL'e yazdı. Web konteyneri
+  her dosyayı doğru içerik tipiyle servis etti; CORS izin verilen origin'e
+  başlık veriyor, başkasına vermiyor.
+- **Proje seçimi tarayıcıda**: konteynerden açılan uygulamada `default`'a
+  not yazıldı, `isler` projesi açıldı, liste boşaldı, oraya not yazıldı ve
+  **tam yenilemeden sonra `isler`'de geri geldi** — seçim hatırlanıyor.
+- **Panel uçtan uca, tarayıcıda**: Jira panelden bağlandı (201), liste onu
+  gösterdi, "Sync now" `POST /connections/pull` attı (200), sahte Jira iki
+  sayfa gördü (ilk istekte `nextPageToken` yok, ikincide `page-2`), iki issue
+  `origin: jira` + `tainted` not oldu. API token alanı gönderimden sonra
+  temizlendi; token hiçbir okuma ucundan geri dönmüyor.
+- **`remote_id`**: yerel bir HTTP sunucusuna karşı; dönen id saklanıyor,
+  `updated_at` oynamıyor, ikinci push hiç istek atmıyor, yarıda kalan batch
+  tekrarlandığında yalnızca eksik notu gönderiyor. v3→v4 migration gerçek bir
+  v3 dosyası yaratılıp uygulamanın açılış yolundan geçirilerek denendi.
+
