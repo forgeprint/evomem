@@ -4060,3 +4060,46 @@ uzman ya da crew anmalarının **tamamı** kurulum kayıtları. Kurulumdan sonra
 ~2.300 satırda sıfır anma, skill adı geçen commit yalnızca iki kurulum
 commit'i, `.forgelore` deposunda sıfır kayıt. Skill aracının oturumlarda
 çağrılıp çağrılmadığı depodan ölçülemez. Kaldırılmadılar.
+
+### Faz D: doğrulama, ve dokunulmayan bulgular
+
+**Doğrulama.** `RULES.md`'ye ve `docs/decisions`'a `.claude/skills/` dışında
+atıf kalmadı (düzeltme kurallarının kendisi ve bu anlatı hariç). `durum.md` 514 → 164 satır,
+`CLAUDE.md` 62 → 73. Dört commit de imzalı (`Signed-off-by`, hook'tan).
+
+`./scripts/ci.sh` **yerelde düştü, ve sebebi bu iş değil**: gofmt, `go vet`,
+`go test` ve beş hedefin çapraz derlemesi geçti; gitleaks 14 bulgu verdi,
+14'ü de `graphify-out/cache/stat-index.json`'da (`generic-api-key`).
+`graphify-out/` gitignore'da ve türetilmiş; betik `gitleaks dir .` ile çalışma
+ağacını taradığı için ona da bakıyor. CI'ın temiz klonunda o dizin yok.
+Flutter tarafı koşulmadı: `apps/` altında hiçbir dosya değişmedi.
+
+**Ayrı öneriler** — skill taramasının bulduğu, kapsam dışı olduğu için
+dokunulmayan şeyler. Her biri yerinde doğrulandı:
+
+- **`ci.sh` yerelde `graphify-out/` yüzünden düşüyor.** `.gitleaks.toml`'a o
+  dizin için bir istisna, ya da betiğin yalnızca takip edilen dosyaları
+  taraması.
+- **`core/api/connections.go:84` hata metnine bakarak karar veriyor**
+  (`strings.Contains(err.Error(), "needs")`). Deponun geri kalanı
+  `errors.Is` kullanıyor; adlı bir hata ister.
+- **`apps/mobile/.gitignore:27` `lib/l10n/app_localizations.dart`'ı yok
+  sayıyor**, `l10n.yaml` ise üretilen dosyaların commit'li olduğunu söylüyor.
+  Takipte yalnızca `app_localizations_en.dart` var, yani CI'ın
+  `git diff --exit-code lib/l10n` denetimi öteki dosyadaki kaymayı göremez.
+- **ADR-0017 satır 58 bayat**: "`ci.yml` uses `@v7`" diyor; `ci.yml` 2026-10-12'den
+  beri SHA'ya sabitli. Kayıt değiştirilmedi — değişiklik notu kullanıcının kararı.
+- **`core/mcp/server.go`'da saklanan `context.Context`'in ADR'si yok.**
+  Yorumu var ve gerekçesi sağlam; kayıt yok.
+- **`cmd/evomem/serve.go:90` düz `context.Background()` kullanıyor**,
+  `sync.go` ise `signal.NotifyContext`. Kapanış yolunun aynı olup olmadığına
+  bakılmadı.
+- **CI'a `-race` ya da staticcheck eklemek** bir karar: ADR-0001 (cgo'suz
+  derleme) ve ADR-0002 ile etkileşiyor. Yarış dedektörünün neye ihtiyaç
+  duyduğu Go belgesinden **doğrulanmadı**.
+- **On ekranın dokuzunda `meetsGuideline` testi yok; ~50 `Text` sabiti l10n
+  dışında.** Yapılmamış iş, karar değil.
+
+Çelişkilerin satır satır tam tablosu ve Forgeprint'e bildirilecek katalog
+hataları depo dışında, oturumların ortak not klasöründe
+(`evomem-skill-celiskileri.md`); depoda kalan özü `.claude/rules/` altında.
