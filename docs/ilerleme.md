@@ -4004,3 +4004,59 @@ GitHub'ın canlı koruma ayarı):
 - Biten işte `plan.md` kutusunu işaretle → `CLAUDE.md` §4.
 
 Dosya git geçmişinde duruyor (`4c4a81f`).
+
+### Faz C: skill depoyla çelişirse depo kazanır, ve bu yazıldı
+
+`.claude/skills/` altındaki yedi skill Forgeprint kataloğundan kurulmuş genel
+uzmanlar. Yedisinin tamamı — SKILL.md, overview, references ve bütün denetim
+listeleri — `CLAUDE.md`, 39 ADR ve gerçek yerleşimle karşılaştırıldı.
+**Yaklaşık 80 çelişki satırı** çıktı. Skill'ler kötü değil; başka bir depo
+için yazılmışlar. Ağır olanlar:
+
+- **Yedisi de ADR'leri `docs/decisions/`'da arıyor**; burada `docs/adr/`.
+- **Yedisinin `references.md`'si "ADR 0010"a bağlanıyor** — kataloğun kendi
+  inceleme standardı. Bu deponun ADR-0010'u giriş ucunun duruşu: aynı numara,
+  bambaşka karar, ölü bağlantı.
+- **İki Go skill'i "cevap yoksa öner ve üstüne kur" diyor**; `CLAUDE.md` "sor"
+  diyor. Yol çelişkisi değil davranış çelişkisi, o yüzden en tehlikelisi.
+- `go-senior-architect` `models` adlı paketi yasaklıyor ve her şeyi
+  `internal/` altında istiyor; `shared/models` ADR-0002 ve ADR-0006'da adıyla
+  geçiyor, `internal/` hiç yok.
+- Go skill'lerinin kapıları (`tool` yönergesi, staticcheck, govulncheck,
+  golangci-lint, goleak, testcontainers) ADR-0002'nin "testler dahil başka
+  hiçbir şey" kuralına ve `ci.sh`'in çevrimdışı koşma şartına çarpıyor.
+- `security-reviewer` token süresi, hız sınırı ve kiracı ayrımı arıyor;
+  ADR-0030 ve ADR-0010 üçünü de bilerek yapmamış. Bilinmeden koşulan bir
+  inceleme **sahte bulgu** üretir.
+- `flutter-mobile-engineer` web'i kapsam dışı sayıyor; burada tarayıcı birinci
+  hedef (ADR-0022).
+
+**Karar: skill'lerin yerel kopyası düzeltilmedi.** Yedi dosya ağacında ~80
+satır elle yama, katalogdan yeniden kurulumda sessizce ezilir ve hangi satırın
+yerel olduğu kaybolur. Onun yerine:
+
+- `CLAUDE.md` §5 (on satır): depo kazanır; her skill için geçerli üç düzeltme;
+  ayrıntının yeri.
+- `.claude/rules/skills-go.md` ve `.claude/rules/skills-flutter.md`: her
+  çelişki, onu çözen ADR'yle. `paths:` ile yalnızca ilgili ağaçta yükleniyor.
+  **Doğrulanmadı:** `paths:` ön-maddesinin biçimi Claude Code belgesinden
+  denetlenmedi; yanlışsa dosyalar ya hep ya hiç yüklenir, `CLAUDE.md` §5 onları
+  adıyla gösterdiği için ikinci durumda da bulunurlar.
+
+ADR yazılmadı ve hiçbir ADR değişmedi: "depo skill'e üstündür" mimari değil,
+çalışma kuralı.
+
+**Bu depoda çözülemeyenler** katalog hataları ve Forgeprint tarafına ait: ölü
+"ADR 0010" bağlantıları; `security-reviewer`'ın kataloğun kendi `CLAUDE.md`
+§5c'sine ve "rule 23"e atfı, Go deposunda .NET kaynakları; skill'lerin
+birbirini "planlı, henüz yazılmadı" diye göstermesi (kurulular) ve olmayan
+`performance-engineer`, `dotnet-senior-architect`, `technical-writer`'a
+bağlanması; `flutter-app-crew.js`'in `member.agent`'ı hiç geçirmemesi, olmayan
+`release-manager`'ı çağırması, "tek yönlü sync" ve "TLS pinning" demesi
+(ADR-0034, ADR-0010). O dosya `.gitignore`'da, dokunulmadı.
+
+**Skill'ler kullanılıyor mu?** Ölçülebildiği kadarıyla: bu dosyada skill,
+uzman ya da crew anmalarının **tamamı** kurulum kayıtları. Kurulumdan sonraki
+~2.300 satırda sıfır anma, skill adı geçen commit yalnızca iki kurulum
+commit'i, `.forgelore` deposunda sıfır kayıt. Skill aracının oturumlarda
+çağrılıp çağrılmadığı depodan ölçülemez. Kaldırılmadılar.
