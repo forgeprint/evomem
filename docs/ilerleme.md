@@ -4103,3 +4103,135 @@ dokunulmayan şeyler. Her biri yerinde doğrulandı:
 Çelişkilerin satır satır tam tablosu ve Forgeprint'e bildirilecek katalog
 hataları depo dışında, oturumların ortak not klasöründe
 (`evomem-skill-celiskileri.md`); depoda kalan özü `.claude/rules/` altında.
+
+## 2026-12-06 — Eksikler tarandı, yedi faza ayrıldı (Faz 6–12)
+
+Kullanıcı istedi: güncel durumu araştır, eksikleri projelendir ve fazlandır.
+Kod yazılmadı; yalnızca `plan.md`, `durum.md` ve bu dosya değişti. Değişiklik
+`instruction-layer` dalının çalışma ağacında, **commit edilmedi**.
+
+### Ne tarandı
+
+`durum.md`, `plan.md`, bu dosyanın son bölümü, `docs/mcp.md`, `README.md`,
+ADR listesi; kodda `grep` ile araç adları, HTTP yolları, alt komutlar,
+taşımalar, l10n dosyaları, CI adımları, release hedefleri. Dışarıda üç web
+araması: MCP sürümü, hafıza sunucuları, claude.ai bağlayıcı şartları.
+
+### Bulgular (her biri yerinde görüldü)
+
+- **MCP yalnızca stdio.** `core/` ve `cmd/` altında HTTP taşımasına dair hiçbir
+  şey yok (`Mcp-Session`, `event-stream`, `/mcp` aramaları boş). Araçlarda
+  `readOnlyHint` / `destructiveHint` yok. Amaç "Claude, Claude Code ve başka
+  platformlar" diyor; bugün yalnızca aynı makinedeki istemci bağlanabiliyor.
+- **Protokol sürümü güncel.** En son kararlı sürüm `2026-07-28`; destekleniyor
+  (`core/mcp/protocol.go`). Sonraki sürüm hedefi 2027-03-30.
+- **Arama yalnızca kelime eşleşmesi.** Go ve Dart kodunda `embedding` ya da
+  `pgvector` geçmiyor.
+- **Öneri incelemesi yalnızca CLI'da.** `core/api` altında `proposal` geçen
+  dosya yok; panelde ekranı yok. Sunucu PostgreSQL'deyken (ADR-0028) inceleme
+  için DSN'li bir kabuk gerekiyor.
+- **Çekme bağlayıcısı yalnızca Jira** (`core/connect/jira.go`). Apple Notes
+  amaçta adıyla geçiyor, kodda yok; ADR-0025 yolun Shortcuts olduğunu yazmış.
+  İçe/dışa aktarma alt komutu yok.
+- **Mobil:** l10n yalnızca `app_en.arb`; `ios/Runner/Info.plist`'te
+  `UIBackgroundModes` yok; `android/app/build.gradle.kts:48` release'i debug
+  anahtarıyla imzalıyor; `pubspec.yaml`'da paylaşım menüsü için paket yok.
+- **İşletme:** `docs/docker.md` "no backup" diyor; release yalnızca beş
+  hedefin ikilisini üretiyor (imaj, Homebrew yok); PostgreSQL testleri CI
+  dışında.
+- **Belge kayması:** `docs/mcp.md` ve `README.md` beş küme aracını
+  (`list_clusters`, `get_cluster`, `create_cluster`, `update_cluster`,
+  `delete_cluster`) anmıyor, "nothing writes" diyor; `README.md` sync'i tek
+  yönlü, `evomem mcp`'yi yalnızca dosyalı anlatıyor. `durum.md` dalı "push
+  edilmedi" diyordu; dal push'lu ve PR #25 açık — düzeltildi.
+
+### Karar
+
+Sıra kullanıcıya sunuldu ve onaylandı ("Evet, yaz"): **Faz 6–12**, kutularıyla
+`plan.md`'de. Sıra "web önce, mobil sonra" yönünü izliyor: MCP erişimi ve
+arama kalitesi tarayıcıda ve Claude'da denenebilir, mobil işi 10–11'de.
+
+Onaylanan **sıra ve kapsam**; fazların içindeki mimari kararlar değil. Faz
+7–12'nin her biri "önce karar" satırıyla başlıyor ve o kararların hiçbiri
+verilmedi, hiçbir ADR yazılmadı ya da değişmedi.
+
+### Doğrulanmayanlar
+
+- **claude.ai bağlayıcı şartları** (herkese açık HTTPS, Streamable HTTP,
+  OAuth ya da sabit başlık, araç ek açıklamaları, sonuç başına 25.000 token
+  sınırı) arama özetinden okundu; resmi sayfalar açılmadı. Faz 7'de koddan
+  önce doğrulanacak (`CLAUDE.md` §4). Bakılacak yerler:
+  <https://claude.com/docs/connectors/building.md>,
+  <https://modelcontextprotocol.io/specification/2026-07-28/changelog>.
+- **Rakip karşılaştırması** (Mem0, Zep/Graphiti, Supermemory, Basic Memory)
+  çoğu satıcı yazısı olan blog özetlerinden; "anlamsal arama taban beklenti"
+  çıkarımı benim, ölçüm değil.
+- "~50 `Text` sabiti" ve "dokuz ekranda `meetsGuideline` yok" 2026-12-05'in
+  sayıları; yeniden sayılmadı.
+
+### Açık
+
+- Faz 6–12 belge değişikliğinin PR #25'e mi ayrı bir PR'a mı gideceği.
+- Yerel `evomem` MCP sunucusu bu oturumda bağlanamadı ("Connection closed");
+  sebebine bakılmadı. `docs/mcp.md`'nin anlattığı `dist/evomem` eksikliği
+  olabilir, doğrulanmadı.
+
+## 2026-12-06 — Faz 6: temizlik (kod işleri)
+
+Kullanıcı onayladı ("Evet, Faz 6"). Faz 6'nın yedi kod/belge maddesi yapıldı;
+üç [SEN] maddesi açık. Commit edilmedi; aynı dalda, aynı çalışma ağacında.
+
+### Ne yapıldı
+
+- **`POST /connections` hata metnine bakmıyor.** `strings.Contains(err.Error(),
+  "needs")` yerine `database.ErrIncompleteConnection` (sarılmış, mesaj aynı
+  bilgiyi taşıyor) ve `errors.Is`. Test önce yazıldı ve kırmızıydı: store
+  tarafında her eksik alan için `errors.Is`; API tarafında gerçek deponun
+  `AddConnection`'ı değiştirilmiş bir sarmalayıcıyla üç durum — sarılmış
+  sentinel 400, `ErrEmptyProjectID` 400, **içinde "needs" geçen sıradan bir
+  depo hatası 500**. Eskisi sonuncusunu 400 sayardı.
+- **`ci.sh` yerelde geçiyor.** `.gitleaks.toml`'a `^graphify-out/` yol
+  istisnası; bedeli `.env`'inki gibi ödendi: `gitleaks.sh` dizin takibe
+  girerse düşüyor. Denetlendi: istisnadan sonra tarama temiz, ve `docs/`'a
+  bırakılan rastgele bir `ghp_…` biçimli dize hâlâ yakalandı (1 bulgu).
+  "Yalnızca takip edilen dosyaları tara" seçilmedi: henüz `git add`
+  edilmemiş yeni bir dosyadaki sırrı kaçırırdı.
+- **`app_localizations.dart` takipte.** `.gitignore`'daki satır ilk iskeletten
+  (ab8937f) kalmaydı ve `l10n.yaml` ile çelişiyordu. `flutter gen-l10n`
+  sonrası dosya bayt bayt aynı; CI'ın `git diff --exit-code lib/l10n`
+  denetimi artık onu da görüyor.
+- **`evomem serve` SIGTERM'de temiz kapanıyor — bu bir hataydı.** Madde
+  "aynı mı, bakılsın" diyordu; değildi. `context.Background()` geçiyordu, yani
+  `docker stop` ya da systemd süreci olduğu yerde öldürüyordu: uçtaki
+  istekler kesiliyor, ertelenen `db.Close` çalışmıyordu.
+  `api.Server.ListenAndServe` zaten context iptalinde `Shutdown` yapıyordu ve
+  testliydi; eksik olan tek şey sinyaldi. Test gerçek bir alt süreç başlatıp
+  gerçek SIGTERM gönderiyor (Windows'ta atlanıyor). **İlk düzeltme de testi
+  geçmedi:** `NotifyContext` "serving on" yazıldıktan sonra kuruluyordu ve
+  sinyal o aralığa düşüyordu. İşleyici komutun başına alındı; test beş
+  koşuda yeşil.
+- **ADR-0040: MCP sunucusu sürecin context'ini saklıyor.** Yeni karar değil,
+  var olanın kaydı. Ağırlığı maliyetinde: HTTP taşıması (Faz 7) bu kararı
+  **değiştirmek** zorunda. `core/mcp/server.go` yorumu ve
+  `.claude/rules/skills-go.md` satırı ADR'yi gösteriyor.
+- **Belgeler:** `docs/mcp.md`'ye küme araçları tablosu (argümanlar koddaki
+  `inputSchema`'dan); "Nothing writes to memory" → notlar için doğru, kümeler
+  yazıyor (ADR-0023). `README.md`: küme araçları; sync'in yönü (`pull`,
+  `restore` var); **"`evomem mcp` still uses a file" yanlıştı** —
+  `openBackend` `EVOMEM_STORE_DSN` varsa PostgreSQL açıyor. Bu son madde
+  önce "zaten doğru" diye işaretlenmişti; `openBackend` okununca düzeltildi.
+
+### Doğrulama
+
+- `./scripts/ci.sh` yerelde **çıkış 0**: gofmt, `go vet`, `go test` (12
+  paket), beş hedefin çapraz derlemesi, gitleaks "no leaks found".
+- Flutter: `gen-l10n` sonrası `lib/l10n` farksız, `dart format` 0 değişiklik,
+  `flutter analyze` temiz, `flutter test` 204 test geçti.
+- PostgreSQL suite'i koşulmadı (`scripts/test-postgres.sh`); değişen store
+  kodu (`AddConnection`'ın doğrulaması) iki arka uçta ortak ve SQL'e
+  dokunmuyor.
+
+### Açık
+
+- [SEN] PR #25; ADR-0017 satır 58 notu; gerçek Telegram/Jira/uzak PostgreSQL.
+- Bu iş ile planın PR #25'e mi ayrı bir PR'a mı gideceği.

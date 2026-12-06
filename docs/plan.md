@@ -100,7 +100,7 @@ This step-by-step roadmap governs the iterative development of the Evomem Monore
       `evomem clusters` komutu → ADR-0023
 - [x] Kümelerin tarayıcıda görünmesi: `GET /clusters` + `lib/src/clusters/` + iki ekran
 - [x] Uygulamada proje seçimi (seçim hatırlanıyor; projeler depodan soruluyor)
-- [ ] Kümelerin senkronize olması (ADR-0012 yalnızca not ve mezar taşı taşıyor)
+- [ ] Kümelerin senkronize olması (ADR-0012 yalnızca not ve mezar taşı taşıyor) → Faz 10
 
 ## Plan dışı: kaynak bağlayıcıları
 - [x] Çekme bağlayıcısı modeli + mühürlü kimlik bilgileri (şema 5) → ADR-0025
@@ -123,3 +123,84 @@ This step-by-step roadmap governs the iterative development of the Evomem Monore
 - [x] Her kaydın her yerde çalınması (AAC/m4a'ya çevirme) → ADR-0036
 - [x] Sesten metin bu makinede; kuyruk boşalıyor, dil sabitlenmiyor → ADR-0037, ADR-0039
 - [x] Çekilen kaydın cihazda saklanması → ADR-0038
+
+---
+
+# Faz 6–12 (2026-12-06'da sıralandı)
+
+2026-12-06 taramasından çıktı; gerekçesi ve kanıtı `ilerleme.md`'de o tarihli
+bölümde. Sıra "web önce, mobil sonra" yönünü izler. **"Önce karar" satırı olan
+fazda o karar verilmeden ve ADR'si yazılmadan kod yazılmaz** (`CLAUDE.md` §4).
+Dış protokol ayrıntıları yazılmadan önce resmi belgeden doğrulanır.
+
+## Faz 6: Temizlik ve gerçeklik
+Önce karar: yok.
+- [x] `ci.sh` yerelde `graphify-out/` yüzünden düşmesin — `.gitleaks.toml`'da
+      yol istisnası; `gitleaks.sh` dizin takibe girerse düşüyor (`.env` gibi)
+- [x] `core/api/connections.go:84` hata metnine bakmasın —
+      `database.ErrIncompleteConnection` + `errors.Is`
+- [x] `apps/mobile/.gitignore:27` ile `l10n.yaml` çelişkisi — ignore satırı
+      silindi, `app_localizations.dart` takipte
+- [x] `cmd/evomem/serve.go` SIGTERM'de temiz kapanmıyordu (bakılması istenmişti,
+      hata çıktı) — `signal.NotifyContext`, komutun başında
+- [x] `core/mcp/server.go`'daki saklanan `context.Context` → ADR-0040
+- [ ] ADR-0017 satır 58 bayat (`@v7` → SHA'ya sabitli); değişiklik notu **[SEN]**
+- [x] `README.md` ve `docs/mcp.md`: beş küme aracı; README'de sync'in yönü ve
+      `evomem mcp`'nin `EVOMEM_STORE_DSN` ile PostgreSQL açabildiği
+- [ ] **[SEN]** PR #25'i oku ve birleştir
+- [ ] **[SEN]** Tünel + gerçek Telegram botu, gerçek Jira, uzak PostgreSQL
+      (`sslmode=require`) denemesi; sonuç "Doğrulama kaydı"na
+
+## Faz 7: MCP erişimi
+Önce karar: uzak MCP'nin kimliği — cihaz token'ı (ADR-0030) mı, OAuth mı; ve
+TLS'in kimde olduğu (ADR-0010). claude.ai bağlayıcı şartları resmi sayfadan
+doğrulanacak; 2026-12-06'da yalnızca arama özetinden okundu.
+- [ ] Araçlara `readOnlyHint` / `destructiveHint` ek açıklamaları
+- [ ] `evomem serve` içinde Streamable HTTP taşıması (stdio kalır)
+- [ ] Öneri kuyruğu için HTTP uçları (listele, kabul, ret) — bugün yalnızca
+      `evomem review`
+- [ ] Panelde öneri inceleme ekranı
+- [ ] Claude Code'dan uzak bağlantıyla ve claude.ai'dan uçtan uca deneme
+
+## Faz 8: Geri çağırma kalitesi
+Önce karar: gömme (embedding) nereden gelir ve nerede saklanır. ADR-0002
+(yeni bağımlılık yok) ve ADR-0001 (cgo yok) ile etkileşir; iki arka uçta da
+çalışmalı (ADR-0028).
+- [ ] Anlamsal arama + FTS ile hibrit sıralama, `search_notes` üzerinden
+- [ ] SQLite'ta `ı` → `i` katlaması (ADR-0003'ün bilinen sınırı)
+- [ ] Tekrar eden notların ayıklanması (bugün yalnızca öneri kuyruğunda var)
+- [ ] Ölçüm: aynı sorgu kümesinde FTS ile hibritin karşılaştırması
+
+## Faz 9: Kaynaklar
+Önce karar: hangi kaynak önce. Apple Notes'un genel bir bulut API'si yok
+(ADR-0025), yol Shortcuts → `/ingest`.
+- [ ] Apple Notes: Shortcuts tarifi + `source_type`, belgesiyle
+- [ ] Markdown içe aktarma ve dışa aktarma komutu
+- [ ] İkinci çekme bağlayıcısı (`core/connect` bugün yalnızca Jira)
+- [ ] Toplu onayı yeniden ölç (ADR-0021); gerçek `tainted` notlar birikince
+
+## Faz 10: Küme sync
+Önce karar: ADR-0012 ve ADR-0024'ün değişikliği (küme sunucu → istemci),
+ADR-0034'ün sınırı.
+- [ ] Kümelerin telefona inmesi ve çevrimdışı görünmesi
+- [ ] Telefonda düzenlenen kümenin çakışma kuralı
+- [ ] Telefonun proje ya da tarih sınırıyla çekmesi
+
+## Faz 11: Mobil ürünleşme
+Önce karar: mağaza dağıtımı isteniyor mu (TestFlight / Play).
+- [ ] Türkçe l10n (`app_tr.arb`); l10n dışındaki ~50 `Text` sabiti
+- [ ] Kalan dokuz ekranda `meetsGuideline` testleri
+- [ ] **[SEN]** Gerçek telefonda deneme
+- [ ] Android release imzası (`build.gradle.kts:48` debug anahtarını kullanıyor)
+- [ ] Arka planda kayıt (`UIBackgroundModes`, `FOREGROUND_SERVICE`) — Faz 3'ün
+      yapılmayan yarısı
+- [ ] Paylaşım menüsünden not alma
+
+## Faz 12: İşletme ve dağıtım
+Önce karar: CI'a `-race` / staticcheck eklemek (ADR-0001, ADR-0002); imajın
+nerede yayınlanacağı.
+- [ ] PostgreSQL yedeği ve geri yükleme tarifi (`docs/docker.md`: "no backup")
+- [ ] Erişim logunun dönmesi (ADR-0035'in sınırı)
+- [ ] PostgreSQL testlerinin CI'da koşması
+- [ ] Yayınlanmış Docker imajı; kurulum yolu (Homebrew ya da betik)
+- [ ] v0.2.0

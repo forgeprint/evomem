@@ -4,9 +4,11 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-05 · Sürüm: **v0.1.1 yayında**
+Son güncelleme: 2026-12-06 · Sürüm: **v0.1.1 yayında**
 CI: `main` yeşil (975027f, 2026-12-04). Çalışma dalı `instruction-layer`,
-push edilmedi.
+PR #25 açık. Faz 6–12'nin planı ve Faz 6'nın kod işleri çalışma ağacında,
+**commit edilmedi**. Yerelde `./scripts/ci.sh` ve Flutter denetimleri yeşil
+(2026-12-06).
 
 ---
 
@@ -19,10 +21,17 @@ push edilmedi.
 | 3 Flutter uygulaması | tamam — tarayıcıda, iOS simülatöründe ve Android emülatöründe çalışıyor; gerçek bir telefonda denenmedi |
 | 4 Telegram + Jira + HTTP girişi | tamam — gerçek bot / gerçek Jira ile denenmedi |
 | 5 Sync + arşivleme | tamam |
+| 6 Temizlik ve gerçeklik | kod işleri tamam; üç [SEN] maddesi açık |
+| 7 MCP erişimi | karar bekliyor |
+| 8 Geri çağırma kalitesi | karar bekliyor |
+| 9 Kaynaklar | karar bekliyor |
+| 10 Küme sync | karar bekliyor |
+| 11 Mobil ürünleşme | karar bekliyor |
+| 12 İşletme ve dağıtım | karar bekliyor |
 
-Plan dışı işler (`plan.md`'nin sonundaki bölümler): döküm, dağıtım, kümeler,
-bağlayıcılar, panel, PostgreSQL göçü — açık kalan tek kutu kümelerin
-senkronize olması.
+Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
+kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
+(kümelerin senkronize olması) Faz 10'a bağlandı.
 
 ## Ne var
 
@@ -98,26 +107,38 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 3. **Gerçek bot / gerçek Jira ile dene.** Adımlar `docs/api.md`'de.
 4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
-5. **`instruction-layer` dalını oku ve PR aç** — ajan talimat katmanının
-   hizalanması (bu oturum).
-6. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
+5. **PR #25'i oku ve birleştir** — ajan talimat katmanının hizalanması.
+   Faz 6–12 planı ve Faz 6'nın kod işleri aynı dalda, commit edilmedi: aynı
+   PR'a mı, ayrı PR'a mı gideceği senin kararın.
+6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
+   `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
+7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
    sonra taslağı oku ve yayınla (ADR-0017).
 
 ## Sırada — kod
 
-Kararlaştırılmış, sırası verilmiş bir kod işi **yok**. Aday olanlar:
+Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
 
-- **Kümelerin senkronize olması** — `plan.md`'deki son açık kutu. ADR-0012
-  yalnızca not ve mezar taşı taşıyor; küme yalnızca sunucuda (ADR-0024).
-  Karar ister.
+- **Faz 6'nın kod işleri bitti** (`ilerleme.md`, 2026-12-06 ikinci bölüm).
+  Kalan üç madde senin: PR #25, ADR-0017 notu, gerçek Telegram/Jira/uzak
+  PostgreSQL denemesi.
+- **Sıradaki kod işi Faz 7, ve bir kararla başlıyor.**
+- **Faz 7–12'nin her biri bir kararla başlıyor**; karar verilmeden ve ADR'si
+  yazılmadan kod yazılmaz. Açık kararlar:
+  - Faz 7: uzak MCP'nin kimliği (cihaz token'ı mı OAuth mı) ve TLS
+    (ADR-0030, ADR-0010)
+  - Faz 8: gömmenin kaynağı ve saklandığı yer (ADR-0002, ADR-0001, ADR-0028)
+  - Faz 9: hangi kaynak önce
+  - Faz 10: kümelerin sunucu → istemci yolu (ADR-0012, ADR-0024, ADR-0034)
+  - Faz 11: mağaza dağıtımı isteniyor mu
+  - Faz 12: CI'a `-race` / staticcheck (ADR-0001, ADR-0002); imajın yeri
 - **Toplu onay — şimdilik yapılmamalı.** ADR-0021 bunu "sürtünme koruma mı
   tiyatro mu, kullanımla anlaşılacak" koşuluna bağladı. 2026-10-10'da ölçüldü:
-  depoda 10 not, `tainted` olan 0. Gerçek Jira/Telegram notları birikince
-  yeniden bakılır.
-- **Telefon sunucunun tamamını çekiyor** (proje ya da tarih sınırı yok,
-  ADR-0034).
-- Bu oturumun skill taramasından çıkan ve dokunulmayan kod bulguları —
-  `ilerleme.md`'nin son bölümünde, "Ayrı öneriler" altında.
+  depoda 10 not, `tainted` olan 0. Faz 9'da yeniden ölçülecek.
+
+**Doğrulanmadı:** claude.ai bağlayıcı şartları (herkese açık HTTPS, Streamable
+HTTP, araç ek açıklamaları) arama özetinden okundu, resmi sayfa açılmadı. Faz
+7'de koddan önce doğrulanacak.
 
 **Hiç denenmedi:** gerçek bir Telegram botu, gerçek bir Jira instance'ı, uzak
 bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
@@ -150,6 +171,8 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
 - **Flutter testleri `databaseFactoryFfiNoIsolate` kullanmak zorunda.** Yeni
   bir test dosyası `test/sqflite_test_setup.dart`'ı kullanmalı.
 - **`evomem mcp -quiet` yalnızca stderr'i susturur.**
+- **MCP sunucusu sürecin context'ini saklıyor**; tek bir sorgu iptal
+  edilemiyor. HTTP taşıması (Faz 7) bunu değiştirmek zorunda. → ADR-0040
 - **Saklanan ses kopyasını hiçbir şey budamıyor.** → ADR-0038
 - **`main` korumalı**: zorunlu check `go`/`flutter`/`crosscheck`/`dco`, strict,
   doğrusal geçmiş, onay şartı yok, `enforce_admins: false`. Bot commit'leri
