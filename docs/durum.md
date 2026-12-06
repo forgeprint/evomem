@@ -6,8 +6,8 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 
 Son güncelleme: 2026-12-06 · Sürüm: **v0.1.1 yayında**
 CI: `main` yeşil (975027f, 2026-12-04). Çalışma dalı `instruction-layer`,
-PR #25 açık. Faz 6–12'nin planı ve Faz 6'nın kod işleri çalışma ağacında,
-**commit edilmedi**. Yerelde `./scripts/ci.sh` ve Flutter denetimleri yeşil
+PR #25 açık. Faz 6–12'nin planı ve Faz 6'nın kod işleri aynı dalda commit'li,
+**push edilmedi**. Yerelde `./scripts/ci.sh` ve Flutter denetimleri yeşil
 (2026-12-06).
 
 ---
@@ -108,8 +108,8 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
 5. **PR #25'i oku ve birleştir** — ajan talimat katmanının hizalanması.
-   Faz 6–12 planı ve Faz 6'nın kod işleri aynı dalda, commit edilmedi: aynı
-   PR'a mı, ayrı PR'a mı gideceği senin kararın.
+   Faz 6–12 planı ve Faz 6'nın kod işleri aynı dalda commit'li ama push
+   edilmedi: push edilirse PR #25'e girer.
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
 7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
