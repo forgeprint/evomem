@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/forgeprint/evomem/shared/models"
 )
 
 // testKey is the 32 bytes a key has to be, spelled so that it reads as a
@@ -137,19 +139,24 @@ func TestAddConnectionRefusesWhatItCannotUse(t *testing.T) {
 	db := openTemp(t)
 	ctx := context.Background()
 	for name, c := range map[string]*Connection{
-		"no source":  {ProjectID: "evomem", BaseURL: "https://x"},
-		"no project": {SourceType: "jira", BaseURL: "https://x"},
-		"no url":     {SourceType: "jira", ProjectID: "evomem"},
+		"no source": {ProjectID: "evomem", BaseURL: "https://x"},
+		"no url":    {SourceType: "jira", ProjectID: "evomem"},
 	} {
-		if err := db.AddConnection(ctx, c, "token", key(t)); err == nil {
-			t.Errorf("%s was accepted", name)
+		err := db.AddConnection(ctx, c, "token", key(t))
+		if !errors.Is(err, ErrIncompleteConnection) {
+			t.Errorf("%s: %v, want ErrIncompleteConnection", name, err)
 		}
+	}
+	if err := db.AddConnection(ctx,
+		&Connection{SourceType: "jira", BaseURL: "https://x"},
+		"token", key(t)); !errors.Is(err, models.ErrEmptyProjectID) {
+		t.Errorf("no project: %v, want ErrEmptyProjectID", err)
 	}
 	// A connection with no token could never call anything.
 	if err := db.AddConnection(ctx,
 		&Connection{SourceType: "jira", ProjectID: "evomem", BaseURL: "https://x"},
-		"  ", key(t)); err == nil {
-		t.Error("a connection with no token was accepted")
+		"  ", key(t)); !errors.Is(err, ErrIncompleteConnection) {
+		t.Errorf("no token: %v, want ErrIncompleteConnection", err)
 	}
 }
 

@@ -77,6 +77,11 @@ var (
 	// ErrSecretUnreadable is a secret the key did not open: the wrong key,
 	// or a row written by a different one.
 	ErrSecretUnreadable = errors.New("database: this key does not open that secret")
+
+	// ErrIncompleteConnection is a connection missing something it cannot
+	// work without. The person who entered it can fix it; a missing
+	// project is models.ErrEmptyProjectID instead, as it is for a note.
+	ErrIncompleteConnection = errors.New("database: incomplete connection")
 )
 
 const connectionColumns = `id, source_type, project_id, base_url, account, query,
@@ -165,16 +170,16 @@ func (d *DB) AddConnection(ctx context.Context, c *Connection, secret string, ke
 		return errors.New("database: no connection given")
 	}
 	if strings.TrimSpace(c.SourceType) == "" {
-		return errors.New("database: a connection needs a source type")
+		return fmt.Errorf("%w: it needs a source type", ErrIncompleteConnection)
 	}
 	if strings.TrimSpace(c.ProjectID) == "" {
 		return models.ErrEmptyProjectID
 	}
 	if strings.TrimSpace(c.BaseURL) == "" {
-		return errors.New("database: a connection needs a base url")
+		return fmt.Errorf("%w: it needs a base url", ErrIncompleteConnection)
 	}
 	if strings.TrimSpace(secret) == "" {
-		return errors.New("database: a connection needs a token")
+		return fmt.Errorf("%w: it needs a token", ErrIncompleteConnection)
 	}
 
 	sealed, err := key.seal(secret)
