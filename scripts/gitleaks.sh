@@ -119,6 +119,12 @@ if git ls-files --error-unmatch .env >/dev/null 2>&1; then
 	echo "Remove it from the index: git rm --cached .env" >&2
 	exit 1
 fi
+# graphify-out/ is allowlisted on the same condition.
+if [ -n "$(git ls-files graphify-out)" ]; then
+	echo "git is tracking graphify-out/, which the secret scan skips." >&2
+	echo "Remove it from the index: git rm -r --cached graphify-out" >&2
+	exit 1
+fi
 
 echo "==> $("$bin" version) scanning working tree"
 "$bin" dir . --config .gitleaks.toml --redact --no-banner
