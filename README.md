@@ -21,8 +21,10 @@ claude mcp add evomem -- /absolute/path/to/evomem mcp
 ```
 
 Four tools read — `search_notes`, `get_note`, `get_project_context`,
-`list_projects` — and `propose_note` suggests one. Nothing an agent proposes is
-remembered until a person accepts it:
+`list_projects` — and `propose_note` suggests one. Five more group notes into
+clusters (`list_clusters`, `get_cluster`, `create_cluster`, `update_cluster`,
+`delete_cluster`); a cluster is a label, so those take effect at once. Nothing
+an agent proposes is remembered until a person accepts it:
 
 ```sh
 evomem review                 # what an agent suggested
@@ -49,7 +51,8 @@ evomem sync                # push changes every five minutes
 evomem archive -dry-run    # what would be thinned out
 ```
 
-One-directional: the local file is the authority and PostgreSQL is a mirror.
+`evomem sync` pushes one way: the local file is the authority and PostgreSQL
+is a mirror. `evomem pull` and `evomem restore` bring the mirror's notes back.
 Archiving holds back anything not yet synced. See [docs/sync.md](docs/sync.md).
 
 ## Running it continuously
@@ -63,8 +66,10 @@ The web app on <http://localhost:8080>, the server on
 <http://localhost:8787>, PostgreSQL beside them — all published on loopback.
 The server keeps its notes in PostgreSQL; the phone keeps SQLite so it works
 with no network and pushes one way into the server (ADR-0028). The command
-line and `evomem mcp` still use a file, so the binary stays one thing with no
-runtime.
+line and `evomem mcp` use a file unless `EVOMEM_STORE_DSN` names that
+PostgreSQL: an MCP client configured without it reads an empty file and
+reports, confidently, that there are no notes. See
+[docs/mcp.md](docs/mcp.md#pointing-it-at-the-right-store).
 
 [docs/docker.md](docs/docker.md) has the rest.
 

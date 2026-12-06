@@ -10,9 +10,15 @@ It implements both protocol eras: `2026-07-28` (stateless, per-request `_meta`,
 
 ## Tools
 
-Four read, one proposes. Nothing writes to memory
+Ten tools. Four read notes and one proposes a note; nothing an agent sends
+becomes a note without a person
 ([ADR-0008](adr/0008-read-only-tools.md),
-[ADR-0013](adr/0013-proposals-need-a-person.md)).
+[ADR-0013](adr/0013-proposals-need-a-person.md)). The other five group notes
+into clusters, and those **do** write, immediately: a cluster is a label over
+notes, it changes nothing a note says, and deleting it undoes it
+([ADR-0023](adr/0023-clusters.md)).
+
+### Notes
 
 | Tool | Arguments | Returns |
 | - | - | - |
@@ -21,6 +27,19 @@ Four read, one proposes. Nothing writes to memory
 | `get_project_context` | `project_id`, and optionally `source_type`, `limit`, `offset` | the project's notes, newest first, with `total` and the next `offset` |
 | `list_projects` | none | every project with notes, a count, and when the newest was written |
 | `propose_note` | `project_id`, `content`, and optionally `reason`, `tainted` | a proposal id, and `"remembered": false` |
+
+### Clusters
+
+| Tool | Arguments | Returns |
+| - | - | - |
+| `list_clusters` | optionally `project_id` | the groupings, most recently changed first, with their size |
+| `get_cluster` | `id` | one grouping and its notes, newest first |
+| `create_cluster` | `project_id`, `name`, and optionally `summary`, `note_ids` | the new cluster |
+| `update_cluster` | `id`, and optionally `name`, `summary`, `add_note_ids`, `remove_note_ids` | the cluster as it now stands |
+| `delete_cluster` | `id` | confirmation; the notes stay |
+
+A person sees and edits the same clusters with `evomem clusters` and in the
+app.
 
 `query` is not a query language: operators and punctuation are stripped and
 every word has to appear. All results are bounded, and a note cut at 2000
@@ -149,6 +168,6 @@ metadata, next to `proposed_by` and `proposal_id`.
 No resources, no prompts, no sampling: `capabilities` says `tools` and nothing
 else, and `listChanged` is `false` because the set is fixed at build time.
 
-No tool writes to memory, and there is no accept-with-edit: accept a proposal
+No tool writes a note, and there is no accept-with-edit: accept a proposal
 as it stands, or reject it and write your own with `evomem add`. See
 [ADR-0013](adr/0013-proposals-need-a-person.md).
