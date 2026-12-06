@@ -20,6 +20,14 @@ docs                    the plan and the decision records
 claude mcp add evomem -- /absolute/path/to/evomem mcp
 ```
 
+Or, over HTTP from `evomem serve`, with a device token — which is also how
+Claude on the web, desktop or phone reaches it, through a tunnel:
+
+```sh
+claude mcp add --transport http evomem http://127.0.0.1:8787/mcp \
+  --header "Authorization: Bearer evm_…"
+```
+
 Four tools read — `search_notes`, `get_note`, `get_project_context`,
 `list_projects` — and `propose_note` suggests one. Five more group notes into
 clusters (`list_clusters`, `get_cluster`, `create_cluster`, `update_cluster`,
@@ -30,6 +38,8 @@ an agent proposes is remembered until a person accepts it:
 evomem review                 # what an agent suggested
 evomem review -accept <id>    # store it as a note
 ```
+
+or on the panel's Proposals screen.
 
 See [docs/mcp.md](docs/mcp.md).
 

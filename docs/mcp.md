@@ -2,7 +2,8 @@
 
 `evomem mcp` speaks the Model Context Protocol on stdin and stdout. A coding
 agent starts it as a subprocess; it is not something to run by hand, except to
-test it (see below).
+test it (see below). `evomem serve` answers the same tools over HTTP, on
+`/mcp`, for an agent somewhere else (see [Over HTTP](#over-http-from-elsewhere)).
 
 It implements both protocol eras: `2026-07-28` (stateless, per-request `_meta`,
 `server/discover`) and `2025-11-25` (the `initialize` handshake). See
@@ -109,6 +110,62 @@ The DSN carries a password. A client's configuration file is on disk in the
 clear, so this is a credential in a second place — worth knowing, and worth
 using a PostgreSQL role that can reach nothing else.
 
+## Over HTTP, from elsewhere
+
+`evomem serve` answers the same tools on `POST /mcp`, over the Streamable
+HTTP transport, for an agent that cannot start `evomem mcp` on this machine
+— Claude on the web, the desktop app or a phone. It is the server's own
+store, so there is no second configuration to get wrong
+([ADR-0041](adr/0041-mcp-over-http.md)).
+
+The credential is a device token, sent as `Authorization: Bearer`. Make one
+for each client, so each can be revoked alone:
+
+```sh
+evomem tokens -add claude.ai
+```
+
+### Claude Code
+
+```sh
+claude mcp add --transport http evomem http://127.0.0.1:8787/mcp \
+  --header "Authorization: Bearer evm_…"
+```
+
+### Claude (web, desktop, mobile)
+
+A custom connector, with the token as a static `Authorization: Bearer`
+header. Claude connects from Anthropic's cloud, not from the device, so the
+URL has to be public HTTPS on port 443: put a tunnel in front of
+`evomem serve`, as for the webhooks. The binary serves no TLS of its own.
+
+**The tunnel exposes everything the token can do**, not only `/mcp`: reading
+every note, and through the other routes, writing. That was already true for
+the webhooks' tunnel.
+
+### What it answers
+
+- Both protocol eras, with no session. A request is placed in an era by its
+  `MCP-Protocol-Version` header, or by being `initialize`; nothing is
+  remembered between requests. A request with neither is a 400 that lists
+  the versions spoken here.
+- On 2026-07-28 the `Mcp-Method` and `Mcp-Name` headers have to match the
+  body, and `_meta`'s version has to match the header; otherwise 400, code
+  -32020.
+- A notification is 202. `GET` and `DELETE` are 405: there is no stream and
+  no session.
+- An `Origin` header, when present, has to be one of `EVOMEM_CORS_ORIGIN`'s,
+  or the answer is 403 before the token is looked at.
+- A client that hangs up cancels the query it was waiting for.
+
+```sh
+M='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}'
+curl -s http://127.0.0.1:8787/mcp \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/list' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{$M}}"
+```
+
 ## Testing it from a terminal
 
 The protocol is newline-delimited JSON, so a pipe is enough. Every modern
@@ -142,13 +199,18 @@ nothing but protocol messages either way.
 `propose_note` is the only tool that writes, and what it writes is not memory.
 A proposal goes into its own table: it cannot be searched, cannot be read back
 by `get_note`, does not appear in `get_project_context`, and is never pushed to
-the PostgreSQL mirror. The only path into `notes` is a person running:
+the PostgreSQL mirror. The only path into `notes` is a person deciding, in a
+terminal:
 
 ```sh
 evomem review                    # what is waiting
 evomem review -accept <id>       # store it as a note
 evomem review -reject <id>       # turn it down
 ```
+
+or on the panel's Proposals screen, which calls `GET /proposals` and
+`POST /proposals/{id}/accept` on `evomem serve` ([api.md](api.md),
+[ADR-0042](adr/0042-proposals-are-decided-from-the-panel-too.md)). No MCP tool accepts or rejects, over stdio or HTTP.
 
 The queue holds at most 200 pending proposals; going over is a tool error that
 tells the agent to stop rather than to rephrase. An identical proposal that is
@@ -161,7 +223,8 @@ self-declared because the agent is the only party that knows, and
 
 An accepted note is **not** marked tainted even if the proposal was: a person
 read it and said yes. The claim is kept as `proposed_tainted` in the note's
-metadata, next to `proposed_by` and `proposal_id`.
+metadata, next to `proposed_by` and `proposal_id`, and `accepted_by` says which
+token accepted it — `terminal` for `evomem review`.
 
 ## What it does not do
 

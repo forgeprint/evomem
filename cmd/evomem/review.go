@@ -37,7 +37,7 @@ func cmdReview(args []string, out io.Writer) error {
 	ctx := context.Background()
 	switch {
 	case *accept != "":
-		note, err := db.AcceptProposal(ctx, *accept)
+		note, err := db.AcceptProposal(ctx, *accept, "terminal")
 		if err != nil {
 			return err
 		}

@@ -1,6 +1,8 @@
 # ADR-0013: An agent proposes, a person accepts
 
-**Status:** accepted · **Date:** 2026-10-06
+**Status:** accepted · **Date:** 2026-10-06 · amended by
+[ADR-0042](0042-proposals-are-decided-from-the-panel-too.md): a proposal can also be decided over HTTP and from the
+panel
 **Amends:** [ADR-0008](0008-read-only-tools.md), which made the tool set
 read-only and left this question to Phase 4.
 

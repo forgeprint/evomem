@@ -4235,3 +4235,131 @@ Kullanıcı onayladı ("Evet, Faz 6"). Faz 6'nın yedi kod/belge maddesi yapıld
 
 - [SEN] PR #25; ADR-0017 satır 58 notu; gerçek Telegram/Jira/uzak PostgreSQL.
 - Bu iş ile planın PR #25'e mi ayrı bir PR'a mı gideceği.
+
+## 2026-12-06 — Faz 7: MCP HTTP'de (ADR-0041)
+
+Dal `mcp-over-http`, `instruction-layer`'ın üstünde (PR #25 birleşmeden;
+kullanıcının seçimi). Commit edilmedi.
+
+### Karar (kullanıcı, dört soru)
+
+Cihaz token'ı statik `Authorization: Bearer` olarak (OAuth değil);
+`evomem serve` içinde `/mcp` (ayrı dinleyici değil); iki protokol sürümü
+oturumsuz; yeni dal. Hepsi ADR-0041'de, maliyetleriyle. ADR-0007, 0010,
+0030 ve 0040 "amended by" ile işaretlendi.
+
+**Belirleyen bulgu:** claude.ai'nin kişisel bağlayıcıları OAuth dışında
+statik başlık da kabul ediyor (bütün planlarda). Yani ADR-0030'un token'ı
+yetiyor ve elle yetkilendirme sunucusu yazmak (ADR-0002) gerekmiyor.
+
+### Doğrulanan dış belgeler (2026-12-06, alt ajanlar okudu)
+
+- MCP 2026-07-28 Streamable HTTP, yetkilendirme, araçlar, iptal; 2025-11-25
+  taşıma sayfası. Normatif cümleler ADR-0041'de, sayfa adresleriyle.
+- claude.com/docs/connectors (building, authentication, testing,
+  review-criteria), destek makalesi, code.claude.com/docs/en/mcp.
+- **Bulunamayan:** claude.ai'nin HTTP'de hangi protokol sürümünü konuştuğu;
+  sıradan bir JSON-RPC hatasının HTTP durum kodu (200 seçildi, ADR'de
+  yazılı). `code.claude.com/docs/en/mcp` sayfasının son ~%25'i okunmadı.
+
+### Ne yapıldı (her biri önce kırmızı test)
+
+- **Araç ek açıklamaları** — on aracın dördü de açıkça söylüyor; okuyan
+  altısı read-only + idempotent, `update_cluster`/`delete_cluster`
+  destructive + idempotent, `propose_note`/`create_cluster` ikisi de değil;
+  hiçbiri open world değil.
+- **Context istek başına.** `core/mcp`'de `call` yapısı (ctx, legacy,
+  client) `dispatch`'ten araçlara iniyor. `s.client` sunucuda duruyordu —
+  iki eşzamanlı HTTP isteği birbirinin `proposed_by`'ını ezerdi; şimdi
+  istekte. stdio'nun tek durumu (`initialize` görüldü) stdio'da kaldı.
+  Kümelerde `c` zaten küme değişkeniydi; parametre `rc` oldu.
+- **`core/mcp/http.go`**: POST dışı 405 (`Allow: POST`); tek mesaj (batch,
+  bozuk JSON, JSON-RPC olmayan → 400); era başlıktan ya da `initialize`'dan;
+  modern istekte `Mcp-Method`, `Mcp-Name` (base64 sarmalı çözülerek) ve
+  `_meta` sürümü başlıkla uyuşmalı, yoksa 400/-32020; sürüm yok ya da
+  bilinmiyor 400/-32022; bildirim 202; bilinmeyen metot 404/-32601;
+  oturum kimliği hiç üretilmiyor.
+- **`core/api`**: `Config.MCP`; `POST|GET|DELETE /mcp`, token bloğunun
+  içinde, `knownOrigin(authenticated(...))` — `Origin` varsa listede
+  olmalı, yoksa 403, token'a bakılmadan.
+- **`evomem serve`** `mcp.New(ctx, db, version)` bağlıyor. Gerçek alt süreç
+  testi artık `/mcp`'ye `server/discover` da gönderiyor.
+
+### Doğrulama
+
+- `./scripts/ci.sh` çıkış 0 (gofmt, vet, test, beş hedef, gitleaks).
+- **Derlenmiş ikiliyle, `curl` ile:** cihaz token'ı (`claude-test`) ile
+  `tools/list` 10 araç ve ek açıklamaları; `search_notes` notu buldu;
+  `propose_note` kuyruğa girdi ve `evomem review` onu `by curl-e2e 1` diye
+  gösterdi; eski sürüm `initialize` 200, `Mcp-Session-Id` yok, başlıklı
+  `tools/list` 200; token yok 401, yabancı `Origin` 403, GET 405, sürümsüz
+  400. Erişim logunda her satır `as=claude-test`. SIGTERM'de durdu.
+- **Gerçek bir MCP istemcisiyle denenmedi.** Claude Code'a eklemek
+  kullanıcının yapılandırmasını değiştirir; claude.ai tünel ister.
+
+### Bulunan, dokunulmayan
+
+- `evomem serve` adresini dinlemeden önce yazıyor: `:0` ile "serving on
+  …:0". Test önceden boş port seçiyor.
+- Sunucu `WriteTimeout` 15 sn; uzun bir araç çağrısı kesilir.
+
+### Açık
+
+- ~~**Öneri kuyruğu HTTP'de**~~ (aşağıdaki bölümde kapandı) (Faz 7'nin kalanı) bir karar: ADR-0013 kabulü
+  terminaldeki insana bağlıyor. HTTP'ye açmak, aynı token'ı tutan her şeyin
+  (bir ajanın kabuğu dahil) kabul edebilmesi demek.
+- Gerçek istemci denemesi [SEN].
+
+## 2026-12-06 — Öneriler panelden de karara bağlanıyor (ADR-0042)
+
+Kullanıcı "Evet, aç" dedi: Faz 7'nin kalan iki kutusu.
+
+### Karar
+
+ADR-0042, ADR-0013'ü değiştirir: `GET /proposals` (varsayılan bekleyenler,
+`?status=`, `?project=`, `?limit=`), `POST /proposals/{id}/accept` (200 +
+not) ve `/reject` (204). Zaten karara bağlanmış 409, yok 404, bozuk id 400.
+Hiçbir MCP aracı karar vermez. Kabul eden token'ın adı notun metadata'sında
+`accepted_by` (`EVOMEM_API_TOKEN` için `environment`, terminal için
+`terminal`). Bedeli kayıtta: bir token hem önerip hem kabul edebilir;
+`accepted_by` bir token'ı adlandırır, insanı değil; ret kime ait yazılmaz.
+
+### Yapılan
+
+- **`shared/database`**: `ErrProposalDecided`; `AcceptProposal(ctx, id, by)`.
+  Önce koşullu `UPDATE ... WHERE status = pending` ile sahiplenme
+  (`RowsAffected == 0` → 409), sonra not; not yazılamazsa sahiplenme geri
+  bırakılıyor (`context.WithoutCancel`). İki eşzamanlı kabul tek not.
+  `RejectProposal` aynı sahiplenmeyi kullanıyor.
+  Eşzamanlılık testi koruma kaldırılınca da geçiyordu (pencere dar); bu
+  yüzden deterministik `TestAClaimLandsOnlyOnAPendingProposal` eklendi,
+  mutasyonla kırmızı görüldü.
+- **`core/api/proposals.go`**: üç uç, token bloğunun içinde; `authenticated`
+  artık kimliği context'e de koyuyor (`authorisedAs`).
+- **Panel**: `lib/src/proposals/` (model, servis, sağlayıcılar),
+  `ProposalsScreen` (`/proposals`), Kaynaklar'ın app bar'ında bağlantı.
+  Kartta içerik (aynen), gerekçe, öneren, proje, tarih, tainted beyanı;
+  Kabul / Reddet. Karardan sonra — 409 dahil — liste yeniden soruluyor.
+  Dizeler `Text` içinde düz İngilizce: Cihazlar ekranıyla aynı, l10n'e
+  taşınmadı (`.claude/rules/skills-flutter.md`'deki bilinen durum).
+- Belgeler: `api.md` yeni bölüm, `mcp.md` "Proposing", README, SECURITY,
+  ADR-0013 durum satırı, `plan.md` iki kutu.
+
+### Doğrulama
+
+- Go: `./scripts/ci.sh` çıkış 0. `scripts/test-postgres.sh` çıkış 0 —
+  sahiplenme PostgreSQL'de de doğru.
+- Flutter: `dart format` temiz, `flutter analyze` sorunsuz, `flutter test`
+  215 test geçti (yeni: servis 5, ekran 6, `meetsGuideline` ×4 dahil).
+- **Derlenmiş ikiliyle, `curl` ile:** cihaz token'ı `phone` ile MCP'den iki
+  öneri; `GET /proposals` ikisini `curl 1` öneren olarak listeledi; kabul
+  200 ve not `accepted_by: phone`; ikinci kabul 409 "this proposal was
+  already decided"; ret 204, ikinci ret 409, `?status=rejected` onu
+  gösterdi; token yok 401; erişim logu `as=phone`.
+- **Panel tarayıcıda gerçek sunucuyla açılmadı**; yalnızca widget
+  testleriyle.
+
+### Açık
+
+- Gerçek MCP istemcisiyle deneme [SEN].
+- Panelin tarayıcıda gerçek sunucuyla denenmesi.

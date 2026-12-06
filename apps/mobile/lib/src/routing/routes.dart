@@ -82,6 +82,18 @@ class DevicesRoute {
   String get location => path;
 }
 
+/// What agents proposed remembering, waiting for a decision (ADR-0042).
+class ProposalsRoute {
+  /// Creates the route to the review queue.
+  const new();
+
+  /// The pattern `GoRouter` matches on.
+  static const String path = '/proposals';
+
+  /// Where to send `context.go`.
+  String get location => path;
+}
+
 /// What the app has been doing, for when something did not work.
 class LogRoute {
   /// Creates the route to the log.
