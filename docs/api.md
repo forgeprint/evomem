@@ -412,6 +412,62 @@ Deletions are not sent as notes with a flag, and a client must not record an
 incoming tombstone as a deletion of its own: it would be pushed straight back
 here on the next sync, every time (ADR-0033).
 
+## Searching by meaning
+
+`GET /notes?q=` and the MCP tool `search_notes` search by words. With
+`EVOMEM_EMBEDDING_URL` set they search by meaning as well, and merge the two
+rankings by reciprocal rank fusion
+([ADR-0043](adr/0043-semantic-search-beside-full-text.md)):
+
+| variable | what |
+| - | - |
+| `EVOMEM_EMBEDDING_URL` | an OpenAI-compatible server, without the path; unset means off. `compose.yaml` sets it to its own `embedder` service; set it to empty there to turn it off |
+| `EVOMEM_EMBEDDING_MODEL` | default `snowflake-arctic-embed2:568m` |
+| `EVOMEM_EMBEDDING_TOKEN` | bearer token, if the server wants one |
+| `EVOMEM_EMBEDDING_QUERY_PREFIX` | put before a query and never a note; unset means `query: `, which the default model wants; set to empty for a model that wants none |
+| `EVOMEM_EMBEDDING_MIN_SIMILARITY` | the cosine similarity a note has to exceed to be found by meaning; unset means `0.25`, measured for the default model. Another model needs its own: `scripts/measure-recall.sh` measures it |
+
+The floor is there so that a search about something no note is about can
+still answer with nothing. On the fixture it measured, all four such searches
+did; the closest came to 0.245. That is 25 notes. In a larger store the
+closest unrelated note comes closer, so some of those searches will return a
+note or two, and an empty answer is likelier than before but not promised.
+
+The request is `POST {url}/v1/embeddings` with `model` and `input`, and
+nothing else, because OpenAI's schema refuses a field it does not know.
+
+`evomem serve` embeds in the background: when it starts, after every write
+that succeeded, and every minute for whatever another process wrote. A write
+never waits for it. `evomem embed` does the same once from a terminal and says
+how many notes are searchable by meaning:
+
+```sh
+evomem embed
+# 25 embedded
+# 25 of 25 notes searchable by meaning with snowflake-arctic-embed2:568m
+```
+
+A vector belongs to one model and one version of a note: edit the note or
+change the model, and the old vector is not used and is made again.
+
+When the model cannot be reached, search answers by words and the reason goes
+to stderr. A note the model refuses, such as an input too large for a vendor,
+is skipped and tried again on the next sweep; the rest are not held back.
+
+**What it costs.** With the compose file the model runs beside the server and
+no note text leaves the machine. Pointed at a vendor, every note's text is sent
+there once, and again after every edit.
+
+### Duplicates
+
+```sh
+evomem duplicates [-project <id>] [-threshold 0.92]
+```
+
+lists pairs of notes in a project that are identical once whitespace is set
+aside, and, with a model, pairs whose similarity is at or above the threshold.
+It deletes nothing; `evomem delete <id>` removes the one you choose.
+
 ## Transcription
 
 A recording evomem has stored holds a description of itself — `Voice message,

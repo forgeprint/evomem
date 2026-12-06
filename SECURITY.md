@@ -49,6 +49,12 @@ token, not whoever sits at the terminal. There is no token that can propose
 but not accept. The note records which token accepted it. See
 [ADR-0042](docs/adr/0042-proposals-are-decided-from-the-panel-too.md).
 
+**Embeddings.** With `EVOMEM_EMBEDDING_URL` set, `evomem serve` sends the text
+of every note to that server to be embedded, in the background, and again
+after every edit. The compose file points it at a model on its own network
+with no published port. Pointed at a vendor, that vendor receives every note.
+See [ADR-0043](docs/adr/0043-semantic-search-beside-full-text.md).
+
 **Secrets on the command line.** Every credential — the API token, both
 webhook secrets, the PostgreSQL connection string — is read from the
 environment and never from a flag, because a flag is visible in `ps` to every

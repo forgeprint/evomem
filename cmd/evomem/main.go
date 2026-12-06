@@ -41,6 +41,8 @@ usage:
   evomem init
   evomem add    -project <id> [-source <type>] [<text> | -]
   evomem search -query <text> [-project <id>] [-limit <n>]
+  evomem embed  [-batch <n>]
+  evomem duplicates [-project <id>] [-threshold <0-1>]
   evomem list   [-project <id>] [-limit <n>]
   evomem delete <id>
   evomem projects
@@ -122,6 +124,18 @@ transcribe is off until it is given a service, and does nothing without one:
   EVOMEM_TELEGRAM_BOT_TOKEN      needed to download what Telegram holds
   EVOMEM_TELEGRAM_API_URL        a self-hosted Bot API server, if not Telegram's
 
+search finds notes by their words, and by their meaning too once a model is
+configured; serve keeps every note's vector current in the background, and
+embed does it once from here. With no model, search is by words alone and no
+note text goes anywhere:
+  EVOMEM_EMBEDDING_URL           an OpenAI-compatible server; unset means off
+  EVOMEM_EMBEDDING_MODEL         model name (default snowflake-arctic-embed2:568m)
+  EVOMEM_EMBEDDING_TOKEN         bearer token, if the server wants one
+  EVOMEM_EMBEDDING_QUERY_PREFIX  put before a query, never a note (default
+                                 "query: ", which that model wants)
+  EVOMEM_EMBEDDING_MIN_SIMILARITY  how similar a note has to be to be found by
+                                 meaning (default 0.25, measured for that model)
+
 An endpoint whose secret is unset is not served at all.
 `
 
@@ -143,6 +157,10 @@ func run(args []string, out io.Writer, in io.Reader) error {
 		return cmdInit(out)
 	case "add":
 		return cmdAdd(rest, out, in)
+	case "embed":
+		return cmdEmbed(rest, out)
+	case "duplicates":
+		return cmdDuplicates(rest, out)
 	case "search":
 		return cmdSearch(rest, out)
 	case "list":
@@ -347,7 +365,8 @@ func cmdSearch(args []string, out io.Writer) error {
 	}
 	defer db.Close()
 
-	hits, err := db.Search(context.Background(), database.SearchQuery{
+	searcher, _ := searcherFor(db, os.Stderr)
+	hits, err := searcher.Search(context.Background(), database.SearchQuery{
 		Text:      *query,
 		ProjectID: *project,
 		Limit:     *limit,
@@ -466,6 +485,12 @@ func cmdMCP(args []string, out io.Writer, in io.Reader) error {
 	// The protocol owns stdout; anything the server says about itself went
 	// to stderr above.
 	server := mcp.New(context.Background(), db, version)
+	log := io.Writer(os.Stderr)
+	if *quiet {
+		log = io.Discard
+	}
+	searcher, _ := searcherFor(db, log)
+	server.SearchWith(searcher)
 	return server.Serve(in, out)
 }
 

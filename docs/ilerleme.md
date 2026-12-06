@@ -4363,3 +4363,118 @@ Hiçbir MCP aracı karar vermez. Kabul eden token'ın adı notun metadata'sında
 
 - Gerçek MCP istemcisiyle deneme [SEN].
 - Panelin tarayıcıda gerçek sunucuyla denenmesi.
+
+## 2026-12-06 — Faz 8: anlamsal arama, `ı` katlaması, tekrarlar (ADR-0043)
+
+Kullanıcı dört kararı önerilenlerle verdi: compose'da Ollama +
+`snowflake-arctic-embed2:568m`; vektörler tabloda, kosinüs Go'da; `serve`
+arka planda gömer; tekrarlar listelenir, insan siler. Dal `recall-quality`,
+`mcp-over-http`'nin üstünde.
+
+### Doğrulanan dış ayrıntılar (2026-12-06, kaynaklar ADR-0043'te)
+
+- OpenAI `openapi.yaml` 2.3.0: `/v1/embeddings`, `model` + `input`,
+  `data[].{index, embedding}`, istek şeması `additionalProperties: false`.
+- Ollama `/v1/embeddings` aynı iki alanı alıyor; model önceden çekilmeli;
+  eksik model 404. Resmi imaj `ollama/ollama`, arm64 var, port 11434,
+  `/root/.ollama`.
+- snowflake-arctic-embed-l-v2.0: sorgu öneki `query: ` (model kartı ve
+  `config_sentence_transformers.json`), belgeye önek yok; 1024 boyut.
+- modernc.org/sqlite v1.59.0'da cgo'suz sqlite-vec var (vendor'da değil);
+  seçilmedi.
+
+### Yapılan
+
+- **Şema 7**: `note_embeddings` (iki arka uç, `ON DELETE CASCADE`), birim
+  vektör little-endian float32. Tazelik `note_updated_at = notes.updated_at`
+  ile SQL'de; `PutEmbedding` aynı deyimde sürümü denetliyor (arada
+  düzenlenen not güncel diye yazılmıyor).
+- **`core/embed`**: istemci (yalnızca `model`+`input`, index ile eşleme,
+  tutarsız cevabı reddetme, `StatusError`); `Sweep` (en yeni önce, toplu;
+  400/413/422 gelirse not not tekrar, başka hata = model yok, dur);
+  `Worker` (başlangıçta, dakikada bir, yazmada uyanır; hatadan sonra
+  dakikayı bekler).
+- **`core/recall`**: hibrit `Searcher` (RRF k=60; `prefix` ve modelsiz
+  durumda yalnızca sözcük; model düşükse sözcükle cevap + stderr);
+  `Duplicates` (birebir aynı + eşik üstü benzer, proje içinde).
+- Bağlantılar: `search_notes`, `GET /notes?q=` (artık `offset` da
+  geçiyor), `evomem search`, `evomem mcp`; `api.Config.OnWrite`
+  başarılı yazmalarda gömücüyü uyandırıyor; `evomem embed`,
+  `evomem duplicates`.
+- **`ı` → `i` (SQLite)**: tetikleyiciler `replace(content,'ı','i')` ile
+  indeksliyor, sorgu terimleri de katlanıyor; `RebuildIndex` artık
+  `delete-all` + katlanmış doldurma (FTS5 `rebuild` katlamayı bozardı);
+  şema 7 eski depoyu yeniden indeksliyor. Snippet sözcüğü yazıldığı gibi
+  işaretliyor (`[veritabanı]`), test sabitliyor. Telefonun araması
+  değişmedi.
+- compose: `embedder` servisi (port yok; kabuk girişiyle `ollama serve` +
+  bir kez `ollama pull`); `server`'a `EVOMEM_EMBEDDING_URL`.
+- Ölçüm: `core/recall/testdata/recall.json` (25 not, 23 sorgu, her biri
+  bir boşluğa nişanlı), `TestMeasureRecall` (ortam değişkeniyle),
+  `scripts/measure-recall.sh` (ci.sh dışında).
+- ADR-0043 iki yerde düzeltildi (henüz commit edilmemişti): tazelik özetle
+  değil `updated_at` ile; kuyruk değil uyandırma sinyali.
+
+### Doğrulama
+
+- `./scripts/ci.sh` çıkış 0; `scripts/test-postgres.sh` çıkış 0
+  (embeddings ve katlama PostgreSQL'de de).
+- Gerçek alt süreç testi: `serve` model adresiyle açıldı, `/ingest` edilen
+  not saniyeler içinde gömüldü, ortak sözcüğü olmayan sorguyla
+  `GET /notes?q=` buldu, SIGTERM'de temiz durdu.
+- Eski depo yükseltme testi migration kaldırılınca kırmızı (mutasyonla
+  görüldü).
+
+### Açık
+
+- **Gerçek modelle ölçüm yapılmadı.** `ollama/ollama` imajı arm64'te
+  2.57 GB (sıkıştırılmış) + model ~1.2 GB; indirme izin istiyor.
+- `MinSimilarity` 0, tekrar eşiği 0.92: ikisi de ölçümle belirlenecek.
+- compose `embedder` servisi hiç çalıştırılmadı (`/bin/sh` imajda varsayıldı).
+- Doğrusal tarama; on binlerce notta yeniden bakılmalı (ADR-0043 bedeli).
+
+## 2026-12-06 — Faz 8: gerçek modelle ölçüm, taban ve eşik
+
+### Yapılan
+
+- `ollama/ollama:latest` (0.40.21, arm64) ve `snowflake-arctic-embed2:568m`
+  indirildi (kullanıcı onayıyla). compose `embedder` servisi ilk kez çalıştı:
+  kabuk girişi `ollama serve` + `ollama pull` doğru işledi.
+- Ölçüm için `embedder` durduruldu; aynı volume'la loopback'e
+  (`127.0.0.1:11435`) açılmış geçici bir konteyner kullanıldı. compose
+  dosyasına port eklenmedi.
+- Danışman uyarısıyla ölçüm genişletildi: konusu hiçbir notta olmayan 4
+  kontrol sorgusu (hibritin döndürdüğü her sonuç gürültü sayılıyor) ve
+  sorgu→not benzerlik dağılımı (istenen / istenmeyen / konusu yok).
+- Sonuç (25 not, 23 sorgu, top 5): tam metin recall@5 0.087; hibrit taban
+  0'da 0.957 ama 4 kontrol sorgusuna 20 alakasız not; 0.20'de 0.826 / 7;
+  0.25'te 0.696 / 0; 0.30'da 0.500 / 0. Önek olmadan 0.913 ve benzerlikler
+  yükseliyor — `query: ` öneki doğrulandı. 1024 boyut doğrulandı.
+- **Karar (kullanıcı): anlam tabanı 0.25.** MCP ajanı için boş cevap "hafızada
+  yok" demek; taban 0 bunu kaldırıyordu. `recall.DefaultMinSimilarity`,
+  `EVOMEM_EMBEDDING_MIN_SIMILARITY` ayarı (NaN ve [-1,1) dışı reddediliyor,
+  loga yazılıp varsayılan kullanılıyor), compose/.env.example/api.md/main.go.
+- Tekrar eşiği 0.92 kaldı, artık ölçümle: ayrı notlar en çok 0.717, aynı dilde
+  yeniden yazılmış not 0.952–0.984, çevirisi 0.769 (bulunmuyor).
+- Bağlam ölçüldü: `ollama show` 8192 diyor, ama girdi 2048 token'da
+  sessizce kesiliyor (`/v1/embeddings` ve `/api/embed`, `num_ctx` 8192 ile
+  de; nedeni bilinmiyor). Türkçe ~4.1 karakter/token, yani `maxInputRunes`
+  8000 bu sınırla aşağı yukarı aynı.
+- ADR-0043: bağlam satırı, §5 taban (ince pay, 25 not, söz değil), §6 eşik,
+  §7 ölçüm tablosu, bedeller, chunking notu. api.md ve mcp.md'de taban
+  "boş cevap olasılığı artar, söz verilmez" diye yazıldı.
+- `TestMeasureRecall` artık varsayılan tabanla (0.25) ölçüyor;
+  `EVOMEM_MEASURE_MIN_SIMILARITY` betik başlığında.
+
+### Doğrulama
+
+- `scripts/measure-recall.sh` gerçek modelle dört kez koştu (taban 0, 0.20,
+  0.25, 0.30) + öneksiz bir kez.
+- Taban ayarı testi önce kırmızı (tanımsız sabit, sonra NaN kabul ediliyordu),
+  sonra yeşil.
+
+### Açık
+
+- compose `server` → `embedder` ağ yolu uçtan uca denenmedi.
+- "geri alma" → İngilizce rollback notu hiçbir tabanda bulunmuyor (0.049).
+- `embedder` volume'u ~1.2 GB, imaj ~2.6 GB (sıkıştırılmış) diskte duruyor.
