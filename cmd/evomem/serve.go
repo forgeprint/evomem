@@ -14,6 +14,7 @@ import (
 
 	"github.com/forgeprint/evomem/core/api"
 	"github.com/forgeprint/evomem/core/connect"
+	"github.com/forgeprint/evomem/core/mcp"
 	"github.com/forgeprint/evomem/core/organize"
 	"github.com/forgeprint/evomem/shared/database"
 )
@@ -81,6 +82,10 @@ func cmdServe(args []string, out io.Writer) error {
 			}, err
 		},
 		Recordings: recordings(),
+		// The same store over MCP, for an agent that cannot start
+		// `evomem mcp` here (ADR-0041). Each request brings its own
+		// context; the one given here is what stdio would use.
+		MCP: mcp.New(ctx, db, version),
 	}
 
 	server, err := api.New(db, cfg)

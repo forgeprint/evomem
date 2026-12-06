@@ -1,6 +1,6 @@
 # ADR-0007: The MCP server is written against the specification, and speaks both eras
 
-**Status:** accepted · **Date:** 2026-10-06
+**Status:** accepted, amended by [ADR-0041](0041-mcp-over-http.md) · **Date:** 2026-10-06
 
 ## Context
 

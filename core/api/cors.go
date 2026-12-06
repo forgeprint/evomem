@@ -23,6 +23,24 @@ func corsOrigins(configured string) map[string]bool {
 	return allowed
 }
 
+// knownOrigin refuses a request whose Origin was not configured, and lets one
+// with none through.
+//
+// The MCP transport requires the check, against DNS rebinding: a page that
+// points a hostname at this server makes the visitor's browser the client,
+// and a browser always says where the page came from. Claude's cloud and
+// Claude Code are not browsers and send nothing (ADR-0041). Checked before
+// the token, so the answer cannot tell a page whether a token was good.
+func knownOrigin(allowed map[string]bool, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin := r.Header.Get("Origin"); origin != "" && !allowed[origin] {
+			http.Error(w, "this origin may not call the MCP endpoint", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // withCORS answers a browser's preflight and marks the response for the
 // origins that were configured.
 //

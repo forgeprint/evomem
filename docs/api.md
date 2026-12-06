@@ -40,7 +40,8 @@ serving on 127.0.0.1:8765
   GET /healthz
 ```
 
-The list is longer when more is configured: the panel's `/connections`,
+The list is longer when more is configured: `/mcp` (the MCP tools over HTTP,
+[docs/mcp.md](mcp.md#over-http-from-elsewhere)), the panel's `/connections`,
 `/tokens` and `/organize` are served when the store can answer them, and
 `/ingest/audio` and `/notes/{id}/audio` when there is somewhere to put a
 recording. The rule above still holds — read the list rather than this
@@ -48,7 +49,7 @@ paragraph, because the list is what the process actually serves.
 
 | Variable | What it enables |
 | - | - |
-| `EVOMEM_API_TOKEN` | `POST /ingest`, and everything else that reads or edits: `GET /notes`, `GET /clusters`, `GET /sync/*`, `PUT`/`DELETE /notes/{id}` |
+| `EVOMEM_API_TOKEN` | `POST /ingest`, and everything else that reads or edits: `GET /notes`, `GET /clusters`, `GET /sync/*`, `PUT`/`DELETE /notes/{id}`, `POST /mcp` |
 | `EVOMEM_PROJECT` | the project `/ingest` uses when a request does not say |
 | `EVOMEM_TELEGRAM_SECRET` + `EVOMEM_TELEGRAM_PROJECT` | `POST /telegram/webhook` |
 | `EVOMEM_JIRA_SECRET` | `POST /jira/webhook` |
@@ -272,6 +273,42 @@ an id it was given wants to know the id was wrong. The phone reads that 404 as
 
 This is the first irreversible thing the token can do. Nothing keeps the
 content of a deleted note on either side, so there is nothing to restore from.
+
+## GET /proposals, POST /proposals/{id}/accept and /reject — the review queue
+
+Served only with `EVOMEM_API_TOKEN`, under that same token or a device token.
+This is `evomem review` over HTTP, for the panel's Proposals screen. See
+[ADR-0042](adr/0042-proposals-are-decided-from-the-panel-too.md).
+
+```sh
+curl "http://127.0.0.1:8765/proposals" \
+  -H "Authorization: Bearer $EVOMEM_API_TOKEN"
+curl -X POST "http://127.0.0.1:8765/proposals/$id/accept" \
+  -H "Authorization: Bearer $EVOMEM_API_TOKEN"
+```
+
+`GET /proposals` answers `{"proposals": [...]}`, the pending ones unless
+`?status=accepted` or `?status=rejected` asks for others; `?project=` narrows
+it to one project and `?limit=` caps it. Each carries `content`, `reason`,
+`proposed_by`, `proposed_at` and `tainted`, the agent's own claim that the
+content came from outside the project.
+
+| what | answer |
+| - | - |
+| accepted | `200` and `{"note": ...}`, the note it became |
+| rejected | `204` |
+| already accepted or rejected | `409`, and nothing is written |
+| the id is not a proposal id | `400` |
+| no proposal with that id | `404` |
+| an unknown `status` or a bad `limit` | `400` |
+| no token | `404` — the endpoints are not served |
+| wrong token | `401` |
+
+The note is the proposal as written: there is no accepting with edits. Its
+metadata says `accepted_by`, the name of the token that accepted it, or
+`environment` for `EVOMEM_API_TOKEN`; `evomem review` writes `terminal`.
+Two accepts at once make one note: the proposal is claimed before the note is
+written, and the second is the `409`.
 
 ## POST /ingest/audio — a recording for a note
 

@@ -120,6 +120,11 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         leading: BackTo(const NotesListRoute().location),
         actions: [
           IconButton(
+            tooltip: 'Proposals',
+            icon: const Icon(Icons.rule_outlined),
+            onPressed: () => context.go(const ProposalsRoute().location),
+          ),
+          IconButton(
             tooltip: 'Devices',
             icon: const Icon(Icons.devices_outlined),
             onPressed: () => context.go(const DevicesRoute().location),
