@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/forgeprint/evomem/core/api"
 	"github.com/forgeprint/evomem/core/connect"
@@ -23,6 +25,14 @@ func cmdServe(args []string, out io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+
+	// docker stop and systemd send SIGTERM. Caught, it lets requests in
+	// flight finish and the deferred Close run; uncaught, it kills the
+	// process where it stands. Caught from here, before anything is
+	// printed, so there is no moment when the server says it is up and a
+	// signal still kills it.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	db, err := openStore()
 	if err != nil {
@@ -87,7 +97,6 @@ func cmdServe(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "  %s\n", r)
 	}
 
-	ctx := context.Background()
 	return server.ListenAndServe(ctx)
 }
 
