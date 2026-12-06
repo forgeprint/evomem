@@ -1,6 +1,7 @@
 # ADR-0027: The server can group notes itself, with a key somebody typed into the panel
 
-**Status:** accepted · **Date:** 2026-10-09 · **Amended:** 2026-10-10 · **Amends:** ADR-0023
+**Status:** accepted · **Date:** 2026-10-09 · **Amended:** 2026-10-10 · **Amends:** ADR-0023 ·
+**Amended by:** [ADR-0043](0043-semantic-search-beside-full-text.md) (a background job, for a local model)
 
 ## Context
 

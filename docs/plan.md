@@ -174,10 +174,22 @@ claude.ai şartları resmi sayfalardan doğrulandı.
 Önce karar: gömme (embedding) nereden gelir ve nerede saklanır. ADR-0002
 (yeni bağımlılık yok) ve ADR-0001 (cgo yok) ile etkileşir; iki arka uçta da
 çalışmalı (ADR-0028).
-- [ ] Anlamsal arama + FTS ile hibrit sıralama, `search_notes` üzerinden
-- [ ] SQLite'ta `ı` → `i` katlaması (ADR-0003'ün bilinen sınırı)
-- [ ] Tekrar eden notların ayıklanması (bugün yalnızca öneri kuyruğunda var)
-- [ ] Ölçüm: aynı sorgu kümesinde FTS ile hibritin karşılaştırması
+Karar verildi (2026-12-06) → ADR-0043: OpenAI-uyumlu `/v1/embeddings`,
+varsayılanı compose'da Ollama + `snowflake-arctic-embed2:568m`; vektörler
+iki arka uçta da `note_embeddings` tablosunda, kosinüs Go'da; `serve` arka
+planda sınırlı kuyrukla gömer; RRF ile hibrit; tekrarlar listelenir, insan
+siler.
+- [x] Anlamsal arama + FTS ile hibrit sıralama, `search_notes` üzerinden
+      (`GET /notes?q=`, `evomem search` de). Sapma: kuyruk yerine uyandırma
+      sinyali + süpürme; tazelik içerik özeti yerine `updated_at` ile
+      (ADR-0043 §3–4 düzeltildi)
+- [x] SQLite'ta `ı` → `i` katlaması (ADR-0003 değişikliği, şema 7)
+- [x] Tekrar eden notların ayıklanması: `evomem duplicates` listeler, silmez
+- [x] Ölçüm: aynı sorgu kümesinde FTS ile hibritin karşılaştırması —
+      2026-12-06, gerçek modelle: recall@5 0.087 → 0.696 (taban 0.25).
+      Sapma: kümeye konusu hiçbir notta olmayan 4 kontrol sorgusu eklendi;
+      taban (`EVOMEM_EMBEDDING_MIN_SIMILARITY`) bu ölçümden çıkan bir ayar
+      oldu (ADR-0043 §5, §7)
 
 ## Faz 9: Kaynaklar
 Önce karar: hangi kaynak önce. Apple Notes'un genel bir bulut API'si yok

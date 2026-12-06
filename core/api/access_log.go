@@ -68,6 +68,28 @@ func (w *recorder) Write(b []byte) (int, error) {
 	return n, err
 }
 
+// announceWrites calls onWrite after any request that can change something
+// and succeeded. Which route it was does not matter: a sweep is cheap and
+// finds exactly what is stale, so one too many costs a query and one too few
+// costs a minute.
+func announceWrites(onWrite func(), next http.Handler) http.Handler {
+	if onWrite == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		rec := &recorder{ResponseWriter: w}
+		next.ServeHTTP(rec, r)
+		if rec.status == 0 || rec.status/100 == 2 {
+			onWrite()
+		}
+	})
+}
+
 // logRequests writes one line per request.
 //
 // This exists because of a day when ten notes were deleted through the API

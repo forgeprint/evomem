@@ -57,9 +57,10 @@ func waitForListening(t *testing.T, stdout io.Reader, stderr *strings.Builder) s
 	return ""
 }
 
-// docker stop and systemd send SIGTERM. Without a handler the process dies
-// where it stands: requests in flight are cut and the store is not closed.
-func TestServeAnswersMCPAndStopsCleanlyOnSIGTERM(t *testing.T) {
+// serveChild starts a real `evomem serve` in a child process with a store of
+// its own, and returns the address it listens on.
+func serveChild(t *testing.T, env ...string) (*osexec.Cmd, string, *strings.Builder) {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("there is no SIGTERM to send on windows")
 	}
@@ -82,19 +83,45 @@ func TestServeAnswersMCPAndStopsCleanlyOnSIGTERM(t *testing.T) {
 		"EVOMEM_API_TOKEN=serve-test-token",
 		"EVOMEM_ADDR=",
 		"EVOMEM_ACCESS_LOG=off",
+		"EVOMEM_EMBEDDING_URL=",
 	)
+	cmd.Env = append(cmd.Env, env...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
+	stderr := &strings.Builder{}
+	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
 
-	addr := waitForListening(t, stdout, &stderr)
+	return cmd, waitForListening(t, stdout, stderr), stderr
+}
+
+// stopsCleanly sends SIGTERM and waits for a clean exit.
+func stopsCleanly(t *testing.T, cmd *osexec.Cmd, stderr *strings.Builder) {
+	t.Helper()
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("after SIGTERM: %v, want a clean exit (%s)", err, stderr.String())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server did not stop within ten seconds of SIGTERM")
+	}
+}
+
+// docker stop and systemd send SIGTERM. Without a handler the process dies
+// where it stands: requests in flight are cut and the store is not closed.
+func TestServeAnswersMCPAndStopsCleanlyOnSIGTERM(t *testing.T) {
+	cmd, addr, stderr := serveChild(t)
 
 	// The MCP endpoint is wired to the store the server opened.
 	mcp := `{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{` +
@@ -114,17 +141,47 @@ func TestServeAnswersMCPAndStopsCleanlyOnSIGTERM(t *testing.T) {
 		t.Errorf("POST /mcp: %d %s", resp.StatusCode, answer)
 	}
 
-	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+	stopsCleanly(t, cmd, stderr)
+}
+
+// With a model configured, what is written is embedded in the background and
+// found by meaning, and the worker stops with the server.
+func TestServeEmbedsWhatIsWrittenAndStillStopsCleanly(t *testing.T) {
+	cmd, addr, stderr := serveChild(t, "EVOMEM_EMBEDDING_URL="+fakeEmbedder(t))
+
+	req, _ := http.NewRequest(http.MethodPost, "http://"+addr+"/ingest",
+		strings.NewReader(`{"content":"veritabanı kilitlendi","project":"evomem"}`))
+	req.Header.Set("Authorization", "Bearer serve-test-token")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
 		t.Fatal(err)
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("after SIGTERM: %v, want a clean exit (%s)", err, stderr.String())
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the server did not stop within ten seconds of SIGTERM")
+	resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		t.Fatalf("POST /ingest: %d", resp.StatusCode)
 	}
+
+	// No word in common: only a vector finds it.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		req, _ := http.NewRequest(http.MethodGet,
+			"http://"+addr+"/notes?q=the+database+froze", nil)
+		req.Header.Set("Authorization", "Bearer serve-test-token")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if strings.Contains(string(body), "veritabanı kilitlendi") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not found by meaning within ten seconds: %s (%s)", body, stderr.String())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	stopsCleanly(t, cmd, stderr)
 }

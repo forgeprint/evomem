@@ -72,9 +72,9 @@ func (s *Server) listTools() map[string]any {
 		{
 			"name":        "search_notes",
 			"title":       "Search memory",
-			"description": "Search every note by words in its content. Returns the matching stretch of each note, and the note's id for `get_note` when the content was cut.",
+			"description": "Search every note by words in its content and, when the server has an embedding model configured, by meaning too: a note can then match with no word in common, such as a translation or another form of the word. Returns the matching stretch of each note (the start of it, for a match by meaning), and the note's id for `get_note` when the content was cut.",
 			"inputSchema": object(map[string]any{
-				"query":       str("Words to look for. All of them have to appear in a note. This is not a query language: operators and punctuation are ignored."),
+				"query":       str("What to look for. A match by words needs all of them in the note; a match by meaning does not. This is not a query language: operators and punctuation are ignored."),
 				"project_id":  str("Narrow to one project. Omit to search everything; `list_projects` says what projects exist."),
 				"source_type": str("Narrow to one source, such as telegram, jira, shortcut, audio or manual."),
 				"prefix":      map[string]any{"type": "boolean", "description": "Match the last word as a prefix. For a word the user has not finished typing."},
@@ -385,7 +385,7 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 		args.Limit = defaultSearchLimit
 	}
 
-	hits, err := s.db.Search(rc.ctx, database.SearchQuery{
+	hits, err := s.search.Search(rc.ctx, database.SearchQuery{
 		Text:       args.Query,
 		ProjectID:  args.ProjectID,
 		SourceType: models.SourceType(args.SourceType),

@@ -28,6 +28,11 @@ claude mcp add --transport http evomem http://127.0.0.1:8787/mcp \
   --header "Authorization: Bearer evm_…"
 ```
 
+Search is by words and, once a model is configured, by meaning too: "the
+database froze" finds "veritabanı kilitlendi". `docker compose up` runs the
+model beside the server, so no note leaves the machine for it; see
+[docs/api.md](docs/api.md#searching-by-meaning).
+
 Four tools read — `search_notes`, `get_note`, `get_project_context`,
 `list_projects` — and `propose_note` suggests one. Five more group notes into
 clusters (`list_clusters`, `get_cluster`, `create_cluster`, `update_cluster`,

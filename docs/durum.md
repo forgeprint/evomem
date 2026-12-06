@@ -26,7 +26,7 @@ panelden de karara bağlanıyor (ADR-0042). Yerelde `./scripts/ci.sh` ve
 | 5 Sync + arşivleme | tamam |
 | 6 Temizlik ve gerçeklik | kod işleri tamam; üç [SEN] maddesi açık |
 | 7 MCP erişimi | kod işleri tamam (ADR-0041, ADR-0042); gerçek istemciyle deneme [SEN] |
-| 8 Geri çağırma kalitesi | karar bekliyor |
+| 8 Geri çağırma kalitesi | kod tamam (ADR-0043, ADR-0003 değişikliği); gerçek modelle ölçüm bekliyor |
 | 9 Kaynaklar | karar bekliyor |
 | 10 Küme sync | karar bekliyor |
 | 11 Mobil ürünleşme | karar bekliyor |
@@ -128,9 +128,15 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
   (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
   http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
-- **Faz 8–12'nin her biri bir kararla başlıyor**; karar verilmeden ve ADR'si
+- **Faz 8 bitti; `recall-quality` dalında commit edildi, PR açıldı**
+  (taban `mcp-over-http`; #25 ve #26'dan sonra birleştirilmeli). Gerçek modelle ölçüldü: recall@5 tam metin
+  0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
+  0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
+  büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Denenmedi: compose'daki `server`'ın `embedder`'a ağ
+  üzerinden ulaşması (ölçüm geçici, loopback'e açılmış bir konteynerle
+  yapıldı).
+- **Faz 9–12'nin her biri bir kararla başlıyor**; karar verilmeden ve ADR'si
   yazılmadan kod yazılmaz. Açık kararlar:
-  - Faz 8: gömmenin kaynağı ve saklandığı yer (ADR-0002, ADR-0001, ADR-0028)
   - Faz 9: hangi kaynak önce
   - Faz 10: kümelerin sunucu → istemci yolu (ADR-0012, ADR-0024, ADR-0034)
   - Faz 11: mağaza dağıtımı isteniyor mu
@@ -165,8 +171,13 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
 - **Giriş yok, cihaz başına token var; token'ın süresi dolmuyor**, iptal
   ediliyor. Yalnızca HTTP'yi korur — veritabanı dosyası ya da DSN elinde olan
   her şeye sahip. → ADR-0030
-- **Türkçe aramada `ı` → `i` SQLite'ta katlanmıyor**, PostgreSQL'de katlanıyor.
-  Gövdeleme yok. → ADR-0003
+- **Tam metinde gövdeleme yok**; `ı` → `i` artık iki tarafta da katlanıyor.
+  Model varsa anlamla arama boşluğun çoğunu kapatıyor. → ADR-0003, ADR-0043
+- **Anlam tabanı 0.25 bazı doğru notları da dışarıda bırakıyor** (ölçümde
+  recall 0.96 yerine 0.70); karşılığında konusu olmayan bir arama boş
+  dönüyor. Çeviriyle yazılmış tekrar bulunmuyor (0.77). Uzun notun yalnızca
+  başı anlamla aranıyor: Ollama girdiyi 2048 token'da kesiyor (ölçüldü;
+  `num_ctx` 8192 verilince de), Türkçede ~8.400 karakter. → ADR-0043
 - **Jira imzasında replay penceresi yok.** → ADR-0010
 - **Yeni bir adaptör `MarkTainted` çağırmayı unutursa** özellik sessizce
   kaybolur; gözden geçirme maddesi. → ADR-0009
