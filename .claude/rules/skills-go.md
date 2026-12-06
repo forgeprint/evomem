@@ -24,7 +24,7 @@ Checked against the skills as installed on 2026-10-08/09, on 2026-12-05.
 | ADRs live in `docs/decisions/` and have an "Alternatives considered" section | `docs/adr/`; the header is `**Status:** … · **Date:** … · **Amends:** …` | CLAUDE.md §0 |
 | No package named `models`; everything not public lives under `internal/` | `shared/models` is the data model; there is no `internal/` | ADR-0002, ADR-0006 |
 | No package-level mutable state | `shared/models/ulid.go` keeps it on purpose, to order identifiers within a millisecond | ADR-0006 |
-| `context.Context` is never a struct field; `context.Background()` only in `main` | `core/mcp/server.go` stores one deliberately (stdio has no request scope). Not recorded in an ADR | code comment |
+| `context.Context` is never a struct field; `context.Background()` only in `main` | `core/mcp/server.go` stores one deliberately (stdio has no request scope). An HTTP transport has to change it | ADR-0040 |
 | Linters pinned with `tool` directives in `go.mod`; staticcheck, govulncheck, golangci-lint, `.golangci.yml` | None. The gate is `scripts/ci.sh`: gofmt, `go vet`, `go test`, cross-compile, gitleaks. It has to run offline | ADR-0002, ADR-0011, ADR-0028 |
 | `go test -race` in CI | Not run. Adding it is a decision, not a fix: check what it needs against ADR-0001 first | ADR-0001 |
 | goleak in `TestMain`, testify, testcontainers | Standard-library table tests only — "including for tests" | ADR-0002 |
