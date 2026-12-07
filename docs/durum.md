@@ -5,10 +5,13 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
 Son güncelleme: 2026-12-06 · Sürüm: **v0.1.1 yayında**
-CI: `main` yeşil (975027f, 2026-12-04). Çalışma dalı `instruction-layer`,
-PR #25 açık. Faz 6–12'nin planı ve Faz 6'nın kod işleri aynı dalda commit'li,
-**push edilmedi**. Yerelde `./scripts/ci.sh` ve Flutter denetimleri yeşil
-(2026-12-06).
+CI: `main` yeşil (975027f, 2026-12-04). PR #25 (`instruction-layer`: talimat
+katmanı, Faz 6–12 planı, Faz 6) açık, check'leri yeşil, birleşmedi.
+Faz 7 işi **`mcp-over-http`** dalında, `instruction-layer`'ın üstünde,
+commit'li ve PR #25'in üstüne yığılı bir PR'da (taban `instruction-layer`;
+#25 birleşince taban `main` olur): MCP HTTP'de (ADR-0041) ve öneriler
+panelden de karara bağlanıyor (ADR-0042). Yerelde `./scripts/ci.sh` ve
+`scripts/test-postgres.sh` yeşil (2026-12-06).
 
 ---
 
@@ -22,7 +25,7 @@ PR #25 açık. Faz 6–12'nin planı ve Faz 6'nın kod işleri aynı dalda commi
 | 4 Telegram + Jira + HTTP girişi | tamam — gerçek bot / gerçek Jira ile denenmedi |
 | 5 Sync + arşivleme | tamam |
 | 6 Temizlik ve gerçeklik | kod işleri tamam; üç [SEN] maddesi açık |
-| 7 MCP erişimi | karar bekliyor |
+| 7 MCP erişimi | kod işleri tamam (ADR-0041, ADR-0042); gerçek istemciyle deneme [SEN] |
 | 8 Geri çağırma kalitesi | karar bekliyor |
 | 9 Kaynaklar | karar bekliyor |
 | 10 Küme sync | karar bekliyor |
@@ -43,9 +46,9 @@ shared/models      Note, açık uçlu source_type, metadata uzatma noktası,
 shared/audio       nota ait kayıtların dosya deposu
 shared/database    SQLite (tek yazıcılı iki havuz, FTS5) ve PostgreSQL arka uçları,
                    delta izleme, tombstone, öneriler, kümeler, arşivleme
-core/mcp           stdio JSON-RPC; araçlar okur, önerir, gruplar
-core/api           HTTP girişi, not/küme/token/bağlantı uçları, sync uçları,
-                   Telegram ve Jira webhook'ları
+core/mcp           JSON-RPC, stdio ve HTTP; araçlar okur, önerir, gruplar
+core/api           HTTP girişi, not/küme/token/bağlantı/öneri uçları, sync uçları,
+                   `/mcp`, Telegram ve Jira webhook'ları
 core/connect       çekme bağlayıcıları (Jira), mühürlü kimlik bilgileri
 core/organize      kümesiz notları bir modele gruplatır (OpenAI-uyumlu ya da Claude)
 core/sync          Remote arayüzü, worker, PostgreSQL transportu
@@ -108,8 +111,7 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
 5. **PR #25'i oku ve birleştir** — ajan talimat katmanının hizalanması.
-   Faz 6–12 planı ve Faz 6'nın kod işleri aynı dalda commit'li ama push
-   edilmedi: push edilirse PR #25'e girer.
+   Faz 6–12 planı ve Faz 6'nın kod işleri de PR #25'te.
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
 7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
@@ -122,11 +124,12 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
 - **Faz 6'nın kod işleri bitti** (`ilerleme.md`, 2026-12-06 ikinci bölüm).
   Kalan üç madde senin: PR #25, ADR-0017 notu, gerçek Telegram/Jira/uzak
   PostgreSQL denemesi.
-- **Sıradaki kod işi Faz 7, ve bir kararla başlıyor.**
-- **Faz 7–12'nin her biri bir kararla başlıyor**; karar verilmeden ve ADR'si
+- **Faz 7'nin kod işleri bitti** (`ilerleme.md`, 2026-12-06 son iki bölüm):
+  `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
+  (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
+  http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
+- **Faz 8–12'nin her biri bir kararla başlıyor**; karar verilmeden ve ADR'si
   yazılmadan kod yazılmaz. Açık kararlar:
-  - Faz 7: uzak MCP'nin kimliği (cihaz token'ı mı OAuth mı) ve TLS
-    (ADR-0030, ADR-0010)
   - Faz 8: gömmenin kaynağı ve saklandığı yer (ADR-0002, ADR-0001, ADR-0028)
   - Faz 9: hangi kaynak önce
   - Faz 10: kümelerin sunucu → istemci yolu (ADR-0012, ADR-0024, ADR-0034)
@@ -136,9 +139,9 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   tiyatro mu, kullanımla anlaşılacak" koşuluna bağladı. 2026-10-10'da ölçüldü:
   depoda 10 not, `tainted` olan 0. Faz 9'da yeniden ölçülecek.
 
-**Doğrulanmadı:** claude.ai bağlayıcı şartları (herkese açık HTTPS, Streamable
-HTTP, araç ek açıklamaları) arama özetinden okundu, resmi sayfa açılmadı. Faz
-7'de koddan önce doğrulanacak.
+Küçük, ayrı: **`evomem serve` adresini dinlemeden önce yazıyor**; `-addr
+127.0.0.1:0` ile "serving on 127.0.0.1:0" der. Testler bunu boş bir portu
+önceden seçerek aşıyor.
 
 **Hiç denenmedi:** gerçek bir Telegram botu, gerçek bir Jira instance'ı, uzak
 bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
@@ -171,8 +174,13 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
 - **Flutter testleri `databaseFactoryFfiNoIsolate` kullanmak zorunda.** Yeni
   bir test dosyası `test/sqflite_test_setup.dart`'ı kullanmalı.
 - **`evomem mcp -quiet` yalnızca stderr'i susturur.**
-- **MCP sunucusu sürecin context'ini saklıyor**; tek bir sorgu iptal
-  edilemiyor. HTTP taşıması (Faz 7) bunu değiştirmek zorunda. → ADR-0040
+- **stdio'da bir sorgu iptal edilemiyor**; `notifications/cancelled`
+  yok sayılıyor. HTTP'de istemcinin kapatması sorguyu iptal ediyor.
+  → ADR-0040, ADR-0041
+- **`/mcp` dizine listelenemez**: OAuth yok, cihaz token'ı statik başlık.
+  claude.ai'ya bağlamak için herkese açık HTTPS (443) tünel şart. → ADR-0041
+- **Sunucunun yazma zaman aşımı 15 sn**; `/mcp`'deki bir araç çağrısı da buna
+  tabi (claude.ai 240 sn bekliyor). Kişisel depoda sorun görülmedi.
 - **Saklanan ses kopyasını hiçbir şey budamıyor.** → ADR-0038
 - **`main` korumalı**: zorunlu check `go`/`flutter`/`crosscheck`/`dco`, strict,
   doğrusal geçmiş, onay şartı yok, `enforce_admins: false`. Bot commit'leri

@@ -47,7 +47,7 @@ func clusterError(err error, id string) error {
 	}
 }
 
-func (s *Server) toolCreateCluster(raw json.RawMessage) (string, any, error) {
+func (s *Server) toolCreateCluster(rc *call, raw json.RawMessage) (string, any, error) {
 	var args struct {
 		ProjectID string   `json:"project_id"`
 		Name      string   `json:"name"`
@@ -57,7 +57,7 @@ func (s *Server) toolCreateCluster(raw json.RawMessage) (string, any, error) {
 	_ = json.Unmarshal(raw, &args)
 
 	c := &database.Cluster{ProjectID: args.ProjectID, Name: args.Name, Summary: args.Summary}
-	if err := s.db.CreateCluster(s.ctx, c, args.NoteIDs); err != nil {
+	if err := s.db.CreateCluster(rc.ctx, c, args.NoteIDs); err != nil {
 		return "", nil, clusterError(err, "")
 	}
 
@@ -68,7 +68,7 @@ func (s *Server) toolCreateCluster(raw json.RawMessage) (string, any, error) {
 		"A person sees this with `evomem clusters`, and `delete_cluster` undoes it."), view, nil
 }
 
-func (s *Server) toolUpdateCluster(raw json.RawMessage) (string, any, error) {
+func (s *Server) toolUpdateCluster(rc *call, raw json.RawMessage) (string, any, error) {
 	var args struct {
 		ID            string   `json:"id"`
 		Name          *string  `json:"name"`
@@ -84,11 +84,11 @@ func (s *Server) toolUpdateCluster(raw json.RawMessage) (string, any, error) {
 		Add:     args.AddNoteIDs,
 		Remove:  args.RemoveNoteIDs,
 	}
-	if err := s.db.UpdateCluster(s.ctx, args.ID, change); err != nil {
+	if err := s.db.UpdateCluster(rc.ctx, args.ID, change); err != nil {
 		return "", nil, clusterError(err, args.ID)
 	}
 
-	c, notes, err := s.db.Cluster(s.ctx, args.ID)
+	c, notes, err := s.db.Cluster(rc.ctx, args.ID)
 	if err != nil {
 		return "", nil, clusterError(err, args.ID)
 	}
@@ -96,26 +96,26 @@ func (s *Server) toolUpdateCluster(raw json.RawMessage) (string, any, error) {
 	return fmt.Sprintf("%s now holds %d note(s): %s", view.ID, len(notes), view.Name), view, nil
 }
 
-func (s *Server) toolDeleteCluster(raw json.RawMessage) (string, any, error) {
+func (s *Server) toolDeleteCluster(rc *call, raw json.RawMessage) (string, any, error) {
 	var args struct {
 		ID string `json:"id"`
 	}
 	_ = json.Unmarshal(raw, &args)
 
-	if err := s.db.DeleteCluster(s.ctx, args.ID); err != nil {
+	if err := s.db.DeleteCluster(rc.ctx, args.ID); err != nil {
 		return "", nil, clusterError(err, args.ID)
 	}
 	return fmt.Sprintf("Deleted the grouping %s. The notes that were in it are untouched.", args.ID),
 		map[string]any{"id": args.ID, "deleted": true}, nil
 }
 
-func (s *Server) toolListClusters(raw json.RawMessage) (string, any, error) {
+func (s *Server) toolListClusters(rc *call, raw json.RawMessage) (string, any, error) {
 	var args struct {
 		ProjectID string `json:"project_id"`
 	}
 	_ = json.Unmarshal(raw, &args)
 
-	clusters, err := s.db.Clusters(s.ctx, args.ProjectID)
+	clusters, err := s.db.Clusters(rc.ctx, args.ProjectID)
 	if err != nil {
 		return "", nil, err
 	}
@@ -143,13 +143,13 @@ func (s *Server) toolListClusters(raw json.RawMessage) (string, any, error) {
 	return b.String(), views, nil
 }
 
-func (s *Server) toolGetCluster(raw json.RawMessage) (string, any, error) {
+func (s *Server) toolGetCluster(rc *call, raw json.RawMessage) (string, any, error) {
 	var args struct {
 		ID string `json:"id"`
 	}
 	_ = json.Unmarshal(raw, &args)
 
-	c, notes, err := s.db.Cluster(s.ctx, args.ID)
+	c, notes, err := s.db.Cluster(rc.ctx, args.ID)
 	if err != nil {
 		return "", nil, clusterError(err, args.ID)
 	}

@@ -6,6 +6,7 @@ import 'package:evomem_mobile/src/ui/log_screen.dart';
 import 'package:evomem_mobile/src/ui/missing_screen.dart';
 import 'package:evomem_mobile/src/ui/note_detail_screen.dart';
 import 'package:evomem_mobile/src/ui/notes_list_screen.dart';
+import 'package:evomem_mobile/src/ui/proposals_screen.dart';
 import 'package:evomem_mobile/src/ui/settings_screen.dart';
 import 'package:evomem_mobile/src/ui/sources_screen.dart';
 import 'package:evomem_mobile/src/ui/sync_status_screen.dart';
@@ -55,6 +56,10 @@ GoRouter buildRouter({String initialLocation = NotesListRoute.path}) {
       GoRoute(
         path: DevicesRoute.path,
         builder: (context, state) => const DevicesScreen(),
+      ),
+      GoRoute(
+        path: ProposalsRoute.path,
+        builder: (context, state) => const ProposalsScreen(),
       ),
       GoRoute(
         path: LogRoute.path,

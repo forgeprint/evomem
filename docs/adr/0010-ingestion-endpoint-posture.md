@@ -1,6 +1,6 @@
 # ADR-0010: The ingestion endpoint fails closed, and listens on loopback
 
-**Status:** accepted · **Date:** 2026-10-06
+**Status:** accepted, amended by [ADR-0030](0030-a-token-per-device.md), [ADR-0035](0035-the-server-records-who-asked.md) and [ADR-0041](0041-mcp-over-http.md) · **Date:** 2026-10-06
 
 ## Context
 

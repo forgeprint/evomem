@@ -29,6 +29,10 @@ const maxPendingProposals = 200
 // ErrTooManyProposals is returned when the review queue is full.
 var ErrTooManyProposals = errors.New("database: too many proposals are waiting for review")
 
+// ErrProposalDecided is a proposal that was accepted or rejected already, by
+// this caller or by another one first.
+var ErrProposalDecided = errors.New("database: the proposal was already decided")
+
 // A Proposal is a note an agent suggested. It is not memory: nothing reads it
 // but the review command, and the only way into notes is Accept.
 type Proposal struct {
@@ -275,20 +279,28 @@ func (d *DB) PendingProposals(ctx context.Context) (int, error) {
 }
 
 // AcceptProposal turns a proposal into a note. It is the only path from a
-// proposal into memory, and a person is the only caller.
+// proposal into memory. by names who said yes: the token that accepted it
+// over HTTP, or "terminal" for `evomem review` (ADR-0042).
 //
 // The note is not marked tainted even when the proposal was, because a person
 // read it and said yes: that is the endorsement the mark exists to be absent
 // for. What the proposal claimed is kept in the note's metadata instead —
 // proposed_by, and proposed_tainted when the agent declared it — so the
 // provenance survives the decision.
-func (d *DB) AcceptProposal(ctx context.Context, id string) (*models.Note, error) {
+//
+// The proposal is claimed before the note is made, so two accepts at once
+// make one note: the loser finds it decided. If making the note fails the
+// claim is released.
+func (d *DB) AcceptProposal(ctx context.Context, id, by string) (*models.Note, error) {
 	p, err := d.GetProposal(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	if p.Status != ProposalPending {
-		return nil, fmt.Errorf("database: proposal %s was already %s", p.ID, p.Status)
+		return nil, fmt.Errorf("%w: %s was %s", ErrProposalDecided, p.ID, p.Status)
+	}
+	if err := d.claimProposal(ctx, p.ID, ProposalAccepted); err != nil {
+		return nil, err
 	}
 
 	note := &models.Note{
@@ -308,20 +320,49 @@ func (d *DB) AcceptProposal(ctx context.Context, id string) (*models.Note, error
 	}
 	note.SetMeta("proposed_by", p.ProposedBy)
 	note.SetMeta("proposal_id", p.ID)
+	if by != "" {
+		note.SetMeta("accepted_by", by)
+	}
 
 	if err := d.Create(ctx, note); err != nil {
+		// Released, so it can be accepted again. If this fails too the
+		// proposal says accepted with no note, and the error says so.
+		if _, rerr := d.write.ExecContext(context.WithoutCancel(ctx),
+			`UPDATE proposals SET status = ?, decided_at = NULL WHERE id = ? AND status = ?`,
+			ProposalPending, p.ID, ProposalAccepted); rerr != nil {
+			return nil, fmt.Errorf("database: proposal %s is marked accepted but no note was made: %w",
+				p.ID, errors.Join(err, rerr))
+		}
 		return nil, err
 	}
 
 	if _, err := d.write.ExecContext(ctx,
-		`UPDATE proposals SET status = ?, decided_at = ?, note_id = ? WHERE id = ?`,
-		ProposalAccepted, formatTime(time.Now().UTC()), note.ID, p.ID); err != nil {
-		// The note exists and the proposal still says pending. Accepting
-		// again would make a second note, so the caller has to see this.
-		return note, fmt.Errorf("database: note %s was created but proposal %s was not closed: %w",
+		`UPDATE proposals SET note_id = ? WHERE id = ?`, note.ID, p.ID); err != nil {
+		// The note exists and the proposal is closed, but does not say
+		// which note it became.
+		return note, fmt.Errorf("database: note %s was created but proposal %s does not point at it: %w",
 			note.ID, p.ID, err)
 	}
 	return note, nil
+}
+
+// claimProposal moves a pending proposal to status, and fails with
+// ErrProposalDecided if it is no longer pending by the time the write lands.
+func (d *DB) claimProposal(ctx context.Context, id, status string) error {
+	res, err := d.write.ExecContext(ctx,
+		`UPDATE proposals SET status = ?, decided_at = ? WHERE id = ? AND status = ?`,
+		status, formatTime(time.Now().UTC()), id, ProposalPending)
+	if err != nil {
+		return fmt.Errorf("database: deciding proposal %s: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("database: deciding proposal %s: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: %s, by another caller first", ErrProposalDecided, id)
+	}
+	return nil
 }
 
 // RejectProposal turns one down. The row is kept so the same thing is not
@@ -332,13 +373,7 @@ func (d *DB) RejectProposal(ctx context.Context, id string) error {
 		return err
 	}
 	if p.Status != ProposalPending {
-		return fmt.Errorf("database: proposal %s was already %s", p.ID, p.Status)
+		return fmt.Errorf("%w: %s was %s", ErrProposalDecided, p.ID, p.Status)
 	}
-
-	if _, err := d.write.ExecContext(ctx,
-		`UPDATE proposals SET status = ?, decided_at = ? WHERE id = ?`,
-		ProposalRejected, formatTime(time.Now().UTC()), p.ID); err != nil {
-		return fmt.Errorf("database: rejecting proposal %s: %w", p.ID, err)
-	}
-	return nil
+	return d.claimProposal(ctx, p.ID, ProposalRejected)
 }

@@ -1,6 +1,6 @@
 # ADR-0030: a token per device, and no login
 
-**Status:** accepted · **Date:** 2026-10-10 · **Amends:** ADR-0010
+**Status:** accepted, amended by [ADR-0041](0041-mcp-over-http.md) · **Date:** 2026-10-10 · **Amends:** ADR-0010
 
 ## Context
 
@@ -23,7 +23,9 @@ No accounts, no passwords, no sessions. This is somebody's own memory on
 their own machine, and the reasons are not sentimental:
 
 - **MCP does not go through HTTP at all.** An agent starts `evomem mcp` on
-  the user's laptop and it opens the store directly. A sign-in on the HTTP
+  the user's laptop and it opens the store directly. *(Amended 2026-12-06:
+  ADR-0041 puts MCP on HTTP too, behind these tokens. The stdio door is
+  unchanged.)* A sign-in on the HTTP
   side would lock one door and leave the other standing open.
 - **The panel's sealed credentials belong to the installation**, not to a
   person: one Jira connection, one model key, one `EVOMEM_SECRET_KEY`.
