@@ -3869,3 +3869,369 @@ geçiyor. Olağan bir hata hâlâ bekliyor ve `abandoned` işaretlenmiyor, yani
 kalıcı durum ayrıştırıldı, her şeyden vazgeçilmedi. Yaşlandırma yardımcısı
 deponun `created_at`'i koruduğunu doğruluyor — `Create` verilen değeri
 tutuyor, `Update` o kolonu hiç yazmıyor ve bu da öyle anlaşıldı.
+
+## 2026-12-05 — Ajan talimat katmanı deponun gerçeğiyle hizalandı
+
+Başka bir oturumun dışarıdan (kod okumadan) çıkardığı dört bulgu burada
+doğrulandı: skill'ler depoyla çelişiyor, çelişkinin çözümü bir karar,
+`RULES.md` sahipsiz, devir notu talimat dosyasından büyük. **Dördü de doğru.**
+Uygulama koduna dokunulmadı; dal `instruction-layer`, `origin/main`'den
+(975027f) açıldı, push edilmedi.
+
+### Faz A: `durum.md` anlık görüntüye geri döndü
+
+514 satırdı; **164** oldu. Yarısı "Sırada — kod" başlığı altında birikmiş
+tarihti: beş maddenin dördü "(tamam)", ardından ~180 satır "X tamam (ADR-N)"
+paragrafı. Dosya "her oturum üzerine yazılır" diyordu ve yazılmıyordu —
+üstüne ekleniyordu.
+
+Kısalıktan önemlisi **bayattı**, ve her oturumun ilk okuduğu dosya olduğu
+için bayatlığı talimat gibi okunuyordu:
+
+- "Transkripsiyon dili `tr` olarak sabit" ve "başarısızlık sonsuza kadar
+  yeniden deneniyor" — ADR-0039 ikisini de tersine çevirmişti.
+- "Sırada [SEN]: dal koruması" ile aynı dosyada "`main` korumalı".
+- "`plan.md`'deki kutular işaretli" — beş yapılmış iş işaretsizdi.
+- Başlık 2026-10-10 diyordu; ADR-0037/0038/0039 hiç yansımamıştı.
+
+**Kural, dosyanın başına yazıldı:** bir madde "tamam" olunca `durum.md`'den
+silinir; anlatısı burada ve ADR'dedir. Sürüm numaraları ve test sayıları da
+çıkarıldı — dependabot birini, her commit ötekini bayatlatıyor.
+
+**Hiçbir şey kaybolmadı, grep'le denetlendi.** Silinen paragrafların her
+birinin ayırt edici terimi (`Logbook`, `on Object`, `describeMicrophone`,
+`ProjectMemory`, `databaseFactoryFfiWebNoWebWorker`, `nextPageToken`,
+`was_tainted`, `remote_updated_at`, …) bu dosyada ya da bir ADR'de geçiyor.
+Karşılığı olmayan tek şey toplu onay ölçümüydü (10 not, `tainted` 0) — açık
+bir karar olduğu için `durum.md`'de kaldı. Doğrulama dökümü aşağıya aynen
+taşındı.
+
+`plan.md`: yapılmış beş kutu ADR atfıyla işaretlendi, yinelenen "küme
+düzenleme" satırı silindi, ADR-0032…0039'un işleri eklendi. Faz 3'ün ses
+kutusu işaretlendi ama **"background-ready" yapılmadı** ve bu yanına yazıldı:
+ne `UIBackgroundModes` ne `FOREGROUND_SERVICE` var. Açık tek kutu kümelerin
+senkronize olması.
+
+### Doğrulama kaydı (2026-10-12 itibarıyla, `durum.md`'den taşındı)
+
+**Gerçekten çalıştığı görüldü:**
+
+- SQLite deposu, FTS5 arama, eşzamanlı yazma — 384 Go testi
+- MCP, iki protokol dönemi de, derlenmiş ikiliyle gerçek JSON-RPC satırlarıyla
+- HTTP girişinin üç yolu, `curl` ile, kimlik doğrulama hataları dahil
+- PostgreSQL transportu, Docker'da gerçek PostgreSQL 17'ye karşı 10 test
+- Öneri/inceleme akışı, ajan gözünden ve insan gözünden
+- **Ses yükleme → döküm → silme**: derlenmiş ikiliyle uçtan uca; yükleme 204,
+  dosya `audio/<id>.ogg` olarak 0600 izniyle yazıldı, döküm içeriği
+  değiştirdi, `evomem delete` dosyayı da götürdü, dizin boş kaldı. Hatalı
+  istekler: bozuk id / yol denemesi / olmayan not / eksik parametre → 400,
+  yanlış token → 401
+- **Ses dökümü (Telegram yolu)**: sahte bir OpenAI-uyumlu servis ve sahte bir Bot API ile
+  uçtan uca — derlenmiş ikiliyle, gerçek HTTP; `getFile` bir kez gerçek
+  Telegram'a da gitti ve `Unauthorized` döndü (hata yolu ve token gizleme
+  doğrulandı)
+- **Flutter mobil**: sqflite persistence, sync, settings, ses kaydı, kümeler (okuma ve düzenleme), proje seçimi, günlük, ses çalma, cihaz token'ları — 147 test,
+  `flutter analyze` temiz, web release build'i geçiyor
+- **Kümeler uçtan uca, tarayıcıda**: ajan MCP ile iki notu grupladı → Go
+  sunucusu `GET /clusters` ile verdi → Flutter web uygulaması listeledi ve
+  detayında notları kaynaklarıyla (`jira`, `mobile`) gösterdi. Ayarlar
+  arayüzden girildi, CORS gerçek tarayıcıda çalıştı.
+- **Sunucu tarafı kümeleme uçtan uca, tarayıcıda**: model panelden bağlandı,
+  anahtar alanı temizlendi, "Group notes" düğmesi ancak o zaman belirdi,
+  basıldı → `POST /organize` 200 → sahte OpenAI-uyumlu sunucu doğru kabloyu
+  gördü (Bearer, model adı, system+user, `json_object`,
+  `max_completion_tokens`, `max_tokens` yok) → üç not tek kümeye girdi.
+  Uydurulmuş id düştü; anahtar veritabanında düz metin değil.
+- **Tarayıcıda ses kaydının altyapısı** (ADR-0029): `blob:` URL hem `fetch`
+  hem `XMLHttpRequest` ile okunuyor ve `content-type`'ı veriyor — gerçek
+  tarayıcıda ölçüldü, yani `package:http` yetiyor. Yükleme artık gerçek
+  medya tipini gönderiyor. **Tarayıcıda gerçek mikrofonla kayıt alındı** —
+  encoder'ın platforma göre seçilmesinden sonra (tarayıcıda Opus).
+- **Sunucu PostgreSQL'de, uçtan uca**: üç not `/ingest` ile yazıldı,
+  PostgreSQL'de 8 tablo ve notlar orada, sunucunun volume'unda SQLite dosyası
+  **yok**. Arama konteynerden gerçek depoya karşı: `veritabani` → `veritabanı`,
+  `dugum` → `düğüm`, `kilitlenmek` → hiçbir şey. `PUT` 200, `DELETE` 204,
+  mezar taşı düştü.
+- **Docker imajları temiz klondan**: `git archive HEAD` ile çıkarılmış bir
+  ağaçta hem sunucu hem web imajı derleniyor. Önce derlenmiyordu —
+  `pubspec.lock` gitignore'luydu ama Dockerfile onu kopyalıyordu; artık
+  commit'li.
+- **Docker uçtan uca**: `db` + `server` + `web` ayakta, sunucu 12 ucu
+  yayınladı, `/ingest` 201, `sync` notu PostgreSQL'e yazdı. Web konteyneri
+  her dosyayı doğru içerik tipiyle servis etti; CORS izin verilen origin'e
+  başlık veriyor, başkasına vermiyor.
+- **Proje seçimi tarayıcıda**: konteynerden açılan uygulamada `default`'a
+  not yazıldı, `isler` projesi açıldı, liste boşaldı, oraya not yazıldı ve
+  **tam yenilemeden sonra `isler`'de geri geldi** — seçim hatırlanıyor.
+- **Panel uçtan uca, tarayıcıda**: Jira panelden bağlandı (201), liste onu
+  gösterdi, "Sync now" `POST /connections/pull` attı (200), sahte Jira iki
+  sayfa gördü (ilk istekte `nextPageToken` yok, ikincide `page-2`), iki issue
+  `origin: jira` + `tainted` not oldu. API token alanı gönderimden sonra
+  temizlendi; token hiçbir okuma ucundan geri dönmüyor.
+- **`remote_id`**: yerel bir HTTP sunucusuna karşı; dönen id saklanıyor,
+  `updated_at` oynamıyor, ikinci push hiç istek atmıyor, yarıda kalan batch
+  tekrarlandığında yalnızca eksik notu gönderiyor. v3→v4 migration gerçek bir
+  v3 dosyası yaratılıp uygulamanın açılış yolundan geçirilerek denendi.
+
+
+### Faz B: `RULES.md` kaldırıldı, benzersiz dört kuralı taşındı
+
+238 satırdı, "her oturumun başında okunur" diyordu ve depoda ona **sıfır**
+atıf vardı: ne `CLAUDE.md`'nin okuma listesinde, ne başka bir yerde. Okunmayan
+bir kural dosyası zararsız değil — bir gün okunursa bayat hâliyle okunur.
+
+Kural kural karşılaştırıldı (`CLAUDE.md`, `CONTRIBUTING.md`, `plan.md`, CI ve
+GitHub'ın canlı koruma ayarı):
+
+| Kural | Ne çıktı |
+| - | - |
+| Okuma sırası, belge güncelleme, ADR'siz karar yok, CI komutları | Başka yerde zaten yazılı (üçüncü kopya) |
+| Dal adı `feat/…`, `fix/…` | Uygulamayla çelişiyor: `kept-recordings`, `pin-and-watch` |
+| "En az 1 onay" | **Yanlış**: korumada onay şartı yok ve olmamalı (tek geliştirici kendi PR'ını onaylayamaz) |
+| `git commit -s`, DCO App etkin olmalı | Bayat: imzayı hook atıyor, zorunlu olan `dco` workflow'u |
+| Önce yerelde `release.sh`, sonra tag | Bayat: tag atılır, workflow çalıştırır (ADR-0017) |
+| Commit gövdesinde etkilenen dosya listesi | Hiçbir commit'te yok |
+| CI tablosu | `dco` işi yok; Flutter listesi `dart format` denetimini atlıyor |
+| İnsan işleri tablosu | `durum.md`'nin kopyası; ikisi yapılmış |
+| ADR şablonu | Gerçek başlıktan eksik (`Amends`, `Amended by` yok); 39 kayıt örnek |
+
+**Taşınan dört şey** — yalnız orada yazılı ve doğru olanlar:
+
+- Commit tip önekleri ve squash merge → `CONTRIBUTING.md`, "Commits and
+  merging".
+- `vendor/` yalnızca `go mod vendor` ile değişir → `CONTRIBUTING.md`.
+- "Test yazmadan kod yazılmaz (TDD tercih edilir)" → `CLAUDE.md` §4, aynen.
+- Biten işte `plan.md` kutusunu işaretle → `CLAUDE.md` §4.
+
+Dosya git geçmişinde duruyor (`4c4a81f`).
+
+### Faz C: skill depoyla çelişirse depo kazanır, ve bu yazıldı
+
+`.claude/skills/` altındaki yedi skill Forgeprint kataloğundan kurulmuş genel
+uzmanlar. Yedisinin tamamı — SKILL.md, overview, references ve bütün denetim
+listeleri — `CLAUDE.md`, 39 ADR ve gerçek yerleşimle karşılaştırıldı.
+**Yaklaşık 80 çelişki satırı** çıktı. Skill'ler kötü değil; başka bir depo
+için yazılmışlar. Ağır olanlar:
+
+- **Yedisi de ADR'leri `docs/decisions/`'da arıyor**; burada `docs/adr/`.
+- **Yedisinin `references.md`'si "ADR 0010"a bağlanıyor** — kataloğun kendi
+  inceleme standardı. Bu deponun ADR-0010'u giriş ucunun duruşu: aynı numara,
+  bambaşka karar, ölü bağlantı.
+- **İki Go skill'i "cevap yoksa öner ve üstüne kur" diyor**; `CLAUDE.md` "sor"
+  diyor. Yol çelişkisi değil davranış çelişkisi, o yüzden en tehlikelisi.
+- `go-senior-architect` `models` adlı paketi yasaklıyor ve her şeyi
+  `internal/` altında istiyor; `shared/models` ADR-0002 ve ADR-0006'da adıyla
+  geçiyor, `internal/` hiç yok.
+- Go skill'lerinin kapıları (`tool` yönergesi, staticcheck, govulncheck,
+  golangci-lint, goleak, testcontainers) ADR-0002'nin "testler dahil başka
+  hiçbir şey" kuralına ve `ci.sh`'in çevrimdışı koşma şartına çarpıyor.
+- `security-reviewer` token süresi, hız sınırı ve kiracı ayrımı arıyor;
+  ADR-0030 ve ADR-0010 üçünü de bilerek yapmamış. Bilinmeden koşulan bir
+  inceleme **sahte bulgu** üretir.
+- `flutter-mobile-engineer` web'i kapsam dışı sayıyor; burada tarayıcı birinci
+  hedef (ADR-0022).
+
+**Karar: skill'lerin yerel kopyası düzeltilmedi.** Yedi dosya ağacında ~80
+satır elle yama, katalogdan yeniden kurulumda sessizce ezilir ve hangi satırın
+yerel olduğu kaybolur. Onun yerine:
+
+- `CLAUDE.md` §5 (on satır): depo kazanır; her skill için geçerli üç düzeltme;
+  ayrıntının yeri.
+- `.claude/rules/skills-go.md` ve `.claude/rules/skills-flutter.md`: her
+  çelişki, onu çözen ADR'yle. `paths:` ile yalnızca ilgili ağaçta yükleniyor.
+  **Doğrulanmadı:** `paths:` ön-maddesinin biçimi Claude Code belgesinden
+  denetlenmedi; yanlışsa dosyalar ya hep ya hiç yüklenir, `CLAUDE.md` §5 onları
+  adıyla gösterdiği için ikinci durumda da bulunurlar.
+
+ADR yazılmadı ve hiçbir ADR değişmedi: "depo skill'e üstündür" mimari değil,
+çalışma kuralı.
+
+**Bu depoda çözülemeyenler** katalog hataları ve Forgeprint tarafına ait: ölü
+"ADR 0010" bağlantıları; `security-reviewer`'ın kataloğun kendi `CLAUDE.md`
+§5c'sine ve "rule 23"e atfı, Go deposunda .NET kaynakları; skill'lerin
+birbirini "planlı, henüz yazılmadı" diye göstermesi (kurulular) ve olmayan
+`performance-engineer`, `dotnet-senior-architect`, `technical-writer`'a
+bağlanması; `flutter-app-crew.js`'in `member.agent`'ı hiç geçirmemesi, olmayan
+`release-manager`'ı çağırması, "tek yönlü sync" ve "TLS pinning" demesi
+(ADR-0034, ADR-0010). O dosya `.gitignore`'da, dokunulmadı.
+
+**Skill'ler kullanılıyor mu?** Ölçülebildiği kadarıyla: bu dosyada skill,
+uzman ya da crew anmalarının **tamamı** kurulum kayıtları. Kurulumdan sonraki
+~2.300 satırda sıfır anma, skill adı geçen commit yalnızca iki kurulum
+commit'i, `.forgelore` deposunda sıfır kayıt. Skill aracının oturumlarda
+çağrılıp çağrılmadığı depodan ölçülemez. Kaldırılmadılar.
+
+### Faz D: doğrulama, ve dokunulmayan bulgular
+
+**Doğrulama.** `RULES.md`'ye ve `docs/decisions`'a `.claude/skills/` dışında
+atıf kalmadı (düzeltme kurallarının kendisi ve bu anlatı hariç). `durum.md` 514 → 164 satır,
+`CLAUDE.md` 62 → 73. Dört commit de imzalı (`Signed-off-by`, hook'tan).
+
+`./scripts/ci.sh` **yerelde düştü, ve sebebi bu iş değil**: gofmt, `go vet`,
+`go test` ve beş hedefin çapraz derlemesi geçti; gitleaks 14 bulgu verdi,
+14'ü de `graphify-out/cache/stat-index.json`'da (`generic-api-key`).
+`graphify-out/` gitignore'da ve türetilmiş; betik `gitleaks dir .` ile çalışma
+ağacını taradığı için ona da bakıyor. CI'ın temiz klonunda o dizin yok.
+Flutter tarafı koşulmadı: `apps/` altında hiçbir dosya değişmedi.
+
+**Ayrı öneriler** — skill taramasının bulduğu, kapsam dışı olduğu için
+dokunulmayan şeyler. Her biri yerinde doğrulandı:
+
+- **`ci.sh` yerelde `graphify-out/` yüzünden düşüyor.** `.gitleaks.toml`'a o
+  dizin için bir istisna, ya da betiğin yalnızca takip edilen dosyaları
+  taraması.
+- **`core/api/connections.go:84` hata metnine bakarak karar veriyor**
+  (`strings.Contains(err.Error(), "needs")`). Deponun geri kalanı
+  `errors.Is` kullanıyor; adlı bir hata ister.
+- **`apps/mobile/.gitignore:27` `lib/l10n/app_localizations.dart`'ı yok
+  sayıyor**, `l10n.yaml` ise üretilen dosyaların commit'li olduğunu söylüyor.
+  Takipte yalnızca `app_localizations_en.dart` var, yani CI'ın
+  `git diff --exit-code lib/l10n` denetimi öteki dosyadaki kaymayı göremez.
+- **ADR-0017 satır 58 bayat**: "`ci.yml` uses `@v7`" diyor; `ci.yml` 2026-10-12'den
+  beri SHA'ya sabitli. Kayıt değiştirilmedi — değişiklik notu kullanıcının kararı.
+- **`core/mcp/server.go`'da saklanan `context.Context`'in ADR'si yok.**
+  Yorumu var ve gerekçesi sağlam; kayıt yok.
+- **`cmd/evomem/serve.go:90` düz `context.Background()` kullanıyor**,
+  `sync.go` ise `signal.NotifyContext`. Kapanış yolunun aynı olup olmadığına
+  bakılmadı.
+- **CI'a `-race` ya da staticcheck eklemek** bir karar: ADR-0001 (cgo'suz
+  derleme) ve ADR-0002 ile etkileşiyor. Yarış dedektörünün neye ihtiyaç
+  duyduğu Go belgesinden **doğrulanmadı**.
+- **On ekranın dokuzunda `meetsGuideline` testi yok; ~50 `Text` sabiti l10n
+  dışında.** Yapılmamış iş, karar değil.
+
+Çelişkilerin satır satır tam tablosu ve Forgeprint'e bildirilecek katalog
+hataları depo dışında, oturumların ortak not klasöründe
+(`evomem-skill-celiskileri.md`); depoda kalan özü `.claude/rules/` altında.
+
+## 2026-12-06 — Eksikler tarandı, yedi faza ayrıldı (Faz 6–12)
+
+Kullanıcı istedi: güncel durumu araştır, eksikleri projelendir ve fazlandır.
+Kod yazılmadı; yalnızca `plan.md`, `durum.md` ve bu dosya değişti. Değişiklik
+`instruction-layer` dalının çalışma ağacında, **commit edilmedi**.
+
+### Ne tarandı
+
+`durum.md`, `plan.md`, bu dosyanın son bölümü, `docs/mcp.md`, `README.md`,
+ADR listesi; kodda `grep` ile araç adları, HTTP yolları, alt komutlar,
+taşımalar, l10n dosyaları, CI adımları, release hedefleri. Dışarıda üç web
+araması: MCP sürümü, hafıza sunucuları, claude.ai bağlayıcı şartları.
+
+### Bulgular (her biri yerinde görüldü)
+
+- **MCP yalnızca stdio.** `core/` ve `cmd/` altında HTTP taşımasına dair hiçbir
+  şey yok (`Mcp-Session`, `event-stream`, `/mcp` aramaları boş). Araçlarda
+  `readOnlyHint` / `destructiveHint` yok. Amaç "Claude, Claude Code ve başka
+  platformlar" diyor; bugün yalnızca aynı makinedeki istemci bağlanabiliyor.
+- **Protokol sürümü güncel.** En son kararlı sürüm `2026-07-28`; destekleniyor
+  (`core/mcp/protocol.go`). Sonraki sürüm hedefi 2027-03-30.
+- **Arama yalnızca kelime eşleşmesi.** Go ve Dart kodunda `embedding` ya da
+  `pgvector` geçmiyor.
+- **Öneri incelemesi yalnızca CLI'da.** `core/api` altında `proposal` geçen
+  dosya yok; panelde ekranı yok. Sunucu PostgreSQL'deyken (ADR-0028) inceleme
+  için DSN'li bir kabuk gerekiyor.
+- **Çekme bağlayıcısı yalnızca Jira** (`core/connect/jira.go`). Apple Notes
+  amaçta adıyla geçiyor, kodda yok; ADR-0025 yolun Shortcuts olduğunu yazmış.
+  İçe/dışa aktarma alt komutu yok.
+- **Mobil:** l10n yalnızca `app_en.arb`; `ios/Runner/Info.plist`'te
+  `UIBackgroundModes` yok; `android/app/build.gradle.kts:48` release'i debug
+  anahtarıyla imzalıyor; `pubspec.yaml`'da paylaşım menüsü için paket yok.
+- **İşletme:** `docs/docker.md` "no backup" diyor; release yalnızca beş
+  hedefin ikilisini üretiyor (imaj, Homebrew yok); PostgreSQL testleri CI
+  dışında.
+- **Belge kayması:** `docs/mcp.md` ve `README.md` beş küme aracını
+  (`list_clusters`, `get_cluster`, `create_cluster`, `update_cluster`,
+  `delete_cluster`) anmıyor, "nothing writes" diyor; `README.md` sync'i tek
+  yönlü, `evomem mcp`'yi yalnızca dosyalı anlatıyor. `durum.md` dalı "push
+  edilmedi" diyordu; dal push'lu ve PR #25 açık — düzeltildi.
+
+### Karar
+
+Sıra kullanıcıya sunuldu ve onaylandı ("Evet, yaz"): **Faz 6–12**, kutularıyla
+`plan.md`'de. Sıra "web önce, mobil sonra" yönünü izliyor: MCP erişimi ve
+arama kalitesi tarayıcıda ve Claude'da denenebilir, mobil işi 10–11'de.
+
+Onaylanan **sıra ve kapsam**; fazların içindeki mimari kararlar değil. Faz
+7–12'nin her biri "önce karar" satırıyla başlıyor ve o kararların hiçbiri
+verilmedi, hiçbir ADR yazılmadı ya da değişmedi.
+
+### Doğrulanmayanlar
+
+- **claude.ai bağlayıcı şartları** (herkese açık HTTPS, Streamable HTTP,
+  OAuth ya da sabit başlık, araç ek açıklamaları, sonuç başına 25.000 token
+  sınırı) arama özetinden okundu; resmi sayfalar açılmadı. Faz 7'de koddan
+  önce doğrulanacak (`CLAUDE.md` §4). Bakılacak yerler:
+  <https://claude.com/docs/connectors/building.md>,
+  <https://modelcontextprotocol.io/specification/2026-07-28/changelog>.
+- **Rakip karşılaştırması** (Mem0, Zep/Graphiti, Supermemory, Basic Memory)
+  çoğu satıcı yazısı olan blog özetlerinden; "anlamsal arama taban beklenti"
+  çıkarımı benim, ölçüm değil.
+- "~50 `Text` sabiti" ve "dokuz ekranda `meetsGuideline` yok" 2026-12-05'in
+  sayıları; yeniden sayılmadı.
+
+### Açık
+
+- Faz 6–12 belge değişikliğinin PR #25'e mi ayrı bir PR'a mı gideceği.
+- Yerel `evomem` MCP sunucusu bu oturumda bağlanamadı ("Connection closed");
+  sebebine bakılmadı. `docs/mcp.md`'nin anlattığı `dist/evomem` eksikliği
+  olabilir, doğrulanmadı.
+
+## 2026-12-06 — Faz 6: temizlik (kod işleri)
+
+Kullanıcı onayladı ("Evet, Faz 6"). Faz 6'nın yedi kod/belge maddesi yapıldı;
+üç [SEN] maddesi açık. Commit edilmedi; aynı dalda, aynı çalışma ağacında.
+
+### Ne yapıldı
+
+- **`POST /connections` hata metnine bakmıyor.** `strings.Contains(err.Error(),
+  "needs")` yerine `database.ErrIncompleteConnection` (sarılmış, mesaj aynı
+  bilgiyi taşıyor) ve `errors.Is`. Test önce yazıldı ve kırmızıydı: store
+  tarafında her eksik alan için `errors.Is`; API tarafında gerçek deponun
+  `AddConnection`'ı değiştirilmiş bir sarmalayıcıyla üç durum — sarılmış
+  sentinel 400, `ErrEmptyProjectID` 400, **içinde "needs" geçen sıradan bir
+  depo hatası 500**. Eskisi sonuncusunu 400 sayardı.
+- **`ci.sh` yerelde geçiyor.** `.gitleaks.toml`'a `^graphify-out/` yol
+  istisnası; bedeli `.env`'inki gibi ödendi: `gitleaks.sh` dizin takibe
+  girerse düşüyor. Denetlendi: istisnadan sonra tarama temiz, ve `docs/`'a
+  bırakılan rastgele bir `ghp_…` biçimli dize hâlâ yakalandı (1 bulgu).
+  "Yalnızca takip edilen dosyaları tara" seçilmedi: henüz `git add`
+  edilmemiş yeni bir dosyadaki sırrı kaçırırdı.
+- **`app_localizations.dart` takipte.** `.gitignore`'daki satır ilk iskeletten
+  (ab8937f) kalmaydı ve `l10n.yaml` ile çelişiyordu. `flutter gen-l10n`
+  sonrası dosya bayt bayt aynı; CI'ın `git diff --exit-code lib/l10n`
+  denetimi artık onu da görüyor.
+- **`evomem serve` SIGTERM'de temiz kapanıyor — bu bir hataydı.** Madde
+  "aynı mı, bakılsın" diyordu; değildi. `context.Background()` geçiyordu, yani
+  `docker stop` ya da systemd süreci olduğu yerde öldürüyordu: uçtaki
+  istekler kesiliyor, ertelenen `db.Close` çalışmıyordu.
+  `api.Server.ListenAndServe` zaten context iptalinde `Shutdown` yapıyordu ve
+  testliydi; eksik olan tek şey sinyaldi. Test gerçek bir alt süreç başlatıp
+  gerçek SIGTERM gönderiyor (Windows'ta atlanıyor). **İlk düzeltme de testi
+  geçmedi:** `NotifyContext` "serving on" yazıldıktan sonra kuruluyordu ve
+  sinyal o aralığa düşüyordu. İşleyici komutun başına alındı; test beş
+  koşuda yeşil.
+- **ADR-0040: MCP sunucusu sürecin context'ini saklıyor.** Yeni karar değil,
+  var olanın kaydı. Ağırlığı maliyetinde: HTTP taşıması (Faz 7) bu kararı
+  **değiştirmek** zorunda. `core/mcp/server.go` yorumu ve
+  `.claude/rules/skills-go.md` satırı ADR'yi gösteriyor.
+- **Belgeler:** `docs/mcp.md`'ye küme araçları tablosu (argümanlar koddaki
+  `inputSchema`'dan); "Nothing writes to memory" → notlar için doğru, kümeler
+  yazıyor (ADR-0023). `README.md`: küme araçları; sync'in yönü (`pull`,
+  `restore` var); **"`evomem mcp` still uses a file" yanlıştı** —
+  `openBackend` `EVOMEM_STORE_DSN` varsa PostgreSQL açıyor. Bu son madde
+  önce "zaten doğru" diye işaretlenmişti; `openBackend` okununca düzeltildi.
+
+### Doğrulama
+
+- `./scripts/ci.sh` yerelde **çıkış 0**: gofmt, `go vet`, `go test` (12
+  paket), beş hedefin çapraz derlemesi, gitleaks "no leaks found".
+- Flutter: `gen-l10n` sonrası `lib/l10n` farksız, `dart format` 0 değişiklik,
+  `flutter analyze` temiz, `flutter test` 204 test geçti.
+- PostgreSQL suite'i koşulmadı (`scripts/test-postgres.sh`); değişen store
+  kodu (`AddConnection`'ın doğrulaması) iki arka uçta ortak ve SQL'e
+  dokunmuyor.
+
+### Açık
+
+- [SEN] PR #25; ADR-0017 satır 58 notu; gerçek Telegram/Jira/uzak PostgreSQL.
+- Bu iş ile planın PR #25'e mi ayrı bir PR'a mı gideceği.

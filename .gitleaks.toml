@@ -42,3 +42,15 @@ one case this rule would otherwise miss, somebody running `git add -f .env`,
 and it fails loudly rather than silently passing.
 """
 paths = ['''^\.env$''']
+
+[[allowlists]]
+description = """
+graphify-out/, the knowledge graph the graphify skill builds of this tree. It
+is derived, gitignored and rebuilt on demand; its cache holds content hashes
+that the generic key heuristic reads as keys, so every local run of ci.sh
+failed on it while CI, on a clean checkout without it, passed.
+
+Paid for the same way as .env: scripts/gitleaks.sh refuses to run if git is
+tracking anything under it.
+"""
+paths = ['''^graphify-out/''']

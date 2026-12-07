@@ -29,6 +29,10 @@ upstream published, and `scripts/test.sh` excludes it from the format check.
 doc comments across the tree and no check will catch it. Format a directory
 you own instead: `gofmt -w ./core`, `gofmt -w ./shared`.
 
+Change `vendor/` only by running `go mod vendor`, never by hand. That includes
+accepting a dependency update: the tree has to be regenerated in the same
+pull request.
+
 ## Before you open a pull request
 
 Run the same checks CI runs:
@@ -49,6 +53,16 @@ skipped without one:
 ```
 
 They are not in `ci.sh`, which has to stay runnable offline.
+
+## Commits and merging
+
+A commit subject starts with its kind and, where one applies, its scope:
+`feat(sync): …`, `fix(mobile): …`. The kinds are `feat`, `fix`,
+`chore`, `docs`, `refactor`, `test`, `style` and `ci`. The body says why.
+
+`main` is protected: no direct pushes, a linear history, and the `go`,
+`flutter`, `crosscheck` and `dco` checks green before a merge. Pull requests
+are squash-merged, so one pull request is one commit on `main`.
 
 ## Never write an external API detail from memory
 

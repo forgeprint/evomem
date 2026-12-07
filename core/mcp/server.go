@@ -14,6 +14,7 @@ type Server struct {
 
 	// ctx bounds every query the tools run. The transport has no request
 	// scope of its own, so the process's context is the only one there is.
+	// A transport that has one, such as HTTP, has to change this (ADR-0040).
 	ctx context.Context
 
 	// client is how the last request's sender named itself, used as a

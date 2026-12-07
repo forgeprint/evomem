@@ -81,7 +81,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		Query:      strings.TrimSpace(req.Query),
 	}
 	if err := s.connections.AddConnection(r.Context(), conn, req.Secret, key); err != nil {
-		if errors.Is(err, models.ErrEmptyProjectID) || strings.Contains(err.Error(), "needs") {
+		if errors.Is(err, models.ErrEmptyProjectID) || errors.Is(err, database.ErrIncompleteConnection) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}

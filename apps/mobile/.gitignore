@@ -23,9 +23,6 @@ Thumbs.db
 # Other lockfiles stay out; add them by name if any appear.
 ios/Flutter/ephemeral/
 
-# Generated files
-lib/l10n/app_localizations.dart
-
 # Android
 android/.gradle/
 android/local.properties

@@ -58,5 +58,16 @@ This file defines the strict architectural constraints, coding standards, and bu
 * **Go Style Rules:** Write idiomatic, clean Go code using explicit error handling. Avoid embedding complex external third-party routing or frameworks for the internal core unless requested.
 * **Never write an external API or protocol detail from memory.** Before writing code against any third-party payload shape, header name, field name, error code or protocol revision — a webhook body, a bot API, MCP, an OAuth flow — check that system's current official documentation, cite the page and the date in the code or the report, and mark anything unverifiable as unverified. A field name guessed wrong fails silently: an absent field decodes as a zero value, not an error, so the mistake surfaces as missing data weeks later rather than as a failed build.
 * **Do not guess at an ambiguity.** Ask. Do not bury the question in a code comment.
-* **Update `docs/ilerleme.md` and `docs/durum.md` at the end of every step.** `ilerleme.md` is appended to: what was done, what was decided, what is still open. `durum.md` is overwritten: where things stand now and what is next. They are the notebook between sessions, and a session that does not update them has lost the work for the next one. Internal notes (`durum.md`, `ilerleme.md`, `plan.md`) are Turkish; public documents, code and comments are English.
+* **No code without a test.** Write the test before the code where that is possible (TDD is preferred).
+* **Update `docs/ilerleme.md` and `docs/durum.md` at the end of every step.** `ilerleme.md` is appended to: what was done, what was decided, what is still open. `durum.md` is overwritten: where things stand now and what is next. An item that is done leaves `durum.md`; its account is in `ilerleme.md` and its ADR. When the step finishes something in `docs/plan.md`, tick its box there and note any deviation beside it. They are the notebook between sessions, and a session that does not update them has lost the work for the next one. Internal notes (`durum.md`, `ilerleme.md`, `plan.md`) are Turkish; public documents, code and comments are English.
 * **Decisions are recorded, not re-argued.** Anything architectural goes in `docs/adr/` with the costs named. If a recorded decision looks unworkable, say why and wait for an answer rather than changing it.
+
+## 5. Skills are generic; this repository is not
+
+The seven skills under `.claude/skills/` were installed from the Forgeprint catalogue. They are good general advice and were not written for this repository. **Where a skill contradicts this file or a record in `docs/adr/`, the repository wins**, and the skill's rule is not a finding. Three corrections apply to every one of them:
+
+* A skill's `docs/decisions/` is `docs/adr/` here. A skill's "ADR 0010" is the catalogue's own review standard, not this repository's ADR-0010; `docs/review-standards.md` and `docs/reviews/` do not exist here.
+* Where a skill says to propose an answer and build on it, §4 applies instead: ask.
+* A checklist row that needs a tool this repository does not have (ADR-0002) is not a gate. Adding the tool is a decision, with an ADR.
+
+The known contradictions, each with the record that settles it: `.claude/rules/skills-go.md` (Go, security, tests) and `.claude/rules/skills-flutter.md` (Dart, Flutter, accessibility). Read the one that applies before acting on a skill. Do not edit the skills themselves: a reinstall would silently undo it.

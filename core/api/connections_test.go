@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/forgeprint/evomem/core/connect"
 	"github.com/forgeprint/evomem/shared/database"
+	"github.com/forgeprint/evomem/shared/models"
 )
 
 var testSecretKey = strings.Repeat("evomem-test-key-", 2)
@@ -123,6 +126,43 @@ func TestConnectRefusesWhatItCannotUse(t *testing.T) {
 	} {
 		if w := post(t, h, "/connections", body, token); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400 (%s)", name, w.Code, w.Body)
+		}
+	}
+}
+
+// failingConnections is the real store with AddConnection replaced.
+type failingConnections struct {
+	*database.DB
+	err error
+}
+
+func (f failingConnections) AddConnection(context.Context, *database.Connection, string, database.SecretKey) error {
+	return f.err
+}
+
+// A 400 is for what the person at the panel can fix, and the store says
+// which those are by the error's identity, not by how it happens to read.
+func TestConnectTellsAStoreFailureFromABadRequest(t *testing.T) {
+	db, err := database.OpenMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+
+	for name, tc := range map[string]struct {
+		err  error
+		want int
+	}{
+		"incomplete":           {fmt.Errorf("%w: it needs a base url", database.ErrIncompleteConnection), http.StatusBadRequest},
+		"no project":           {models.ErrEmptyProjectID, http.StatusBadRequest},
+		"a failure that reads": {errors.New("database: the disk needs attention"), http.StatusInternalServerError},
+	} {
+		s, err := New(failingConnections{DB: db, err: tc.err}, panelConfig())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := post(t, s.Handler(), "/connections", jiraConnection, token); w.Code != tc.want {
+			t.Errorf("%s: %d, want %d (%s)", name, w.Code, tc.want, w.Body)
 		}
 	}
 }
