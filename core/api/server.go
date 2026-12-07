@@ -138,6 +138,20 @@ type Config struct {
 	// (ADR-0041). Nil means it is not served. Behind the same token as
 	// every other route, and behind an Origin check before that.
 	MCP http.Handler
+
+	// Search answers GET /notes?q=. Nil means the store's own full-text
+	// search; recall.Searcher adds ranking by meaning (ADR-0043).
+	Search Searcher
+
+	// OnWrite is called after a request that can change the store
+	// answered with a success: something may need embedding. It is
+	// called on the request's goroutine and must not block.
+	OnWrite func()
+}
+
+// Searcher answers a search. The store is one.
+type Searcher interface {
+	Search(ctx context.Context, q database.SearchQuery) ([]database.SearchHit, error)
 }
 
 // Server is the HTTP entrypoint.
@@ -145,6 +159,7 @@ type Server struct {
 	http        *http.Server
 	store       Store
 	reader      Reader
+	search      Searcher
 	syncer      Syncer
 	connections Connections
 	proposals   Proposals
@@ -179,6 +194,10 @@ func New(store Store, cfg Config) (*Server, error) {
 	// interfaces is what keeps each half honest about what it touches.
 	if reader, ok := store.(Reader); ok {
 		s.reader = reader
+		s.search = reader
+	}
+	if cfg.Search != nil {
+		s.search = cfg.Search
 	}
 	if syncer, ok := store.(Syncer); ok {
 		s.syncer = syncer
@@ -354,7 +373,7 @@ func New(store Store, cfg Config) (*Server, error) {
 	// Outermost, so a request that never reaches a route — a 404, a
 	// refused token — is recorded too. Those are the ones somebody asks
 	// about afterwards.
-	handler := logRequests(cfg.AccessLog, withCORS(mux, corsOrigins(cfg.CORSOrigins)))
+	handler := logRequests(cfg.AccessLog, withCORS(announceWrites(cfg.OnWrite, mux), corsOrigins(cfg.CORSOrigins)))
 
 	s.http = &http.Server{
 		Addr:              cfg.Addr,

@@ -23,7 +23,7 @@ notes, it changes nothing a note says, and deleting it undoes it
 
 | Tool | Arguments | Returns |
 | - | - | - |
-| `search_notes` | `query`, and optionally `project_id`, `source_type`, `prefix`, `limit` | matching notes, newest-ranked first, with the matching stretch marked |
+| `search_notes` | `query`, and optionally `project_id`, `source_type`, `prefix`, `limit` | matching notes, best first, with the matching stretch marked; with a model configured, also notes that match by meaning ([below](#searching-by-meaning)) |
 | `get_note` | `id` | one note in full, uncut |
 | `get_project_context` | `project_id`, and optionally `source_type`, `limit`, `offset` | the project's notes, newest first, with `total` and the next `offset` |
 | `list_projects` | none | every project with notes, a count, and when the newest was written |
@@ -193,6 +193,24 @@ printf '%s\n' \
 
 `-quiet` suppresses the one line on stderr that names the store. stdout carries
 nothing but protocol messages either way.
+
+## Searching by meaning
+
+With `EVOMEM_EMBEDDING_URL` set, `search_notes` ranks by meaning as well as by
+words, over stdio and over HTTP alike: "the database froze" finds
+"veritabanı kilitlendi". The two rankings are merged; a note found only by
+meaning has no matched words, so its snippet is how it begins. A `prefix`
+search stays by words, and a model that is down leaves search by words rather
+than failing it. A note has to be similar enough to count
+(`EVOMEM_EMBEDDING_MIN_SIMILARITY`, 0.25 by default), so that a search about
+something nobody wrote can still come back empty and mean "not in memory".
+That is likelier, not promised: in a large store an unrelated note can come
+close enough. See [api.md](api.md#searching-by-meaning) and
+[ADR-0043](adr/0043-semantic-search-beside-full-text.md).
+
+`evomem mcp` on a laptop reads the same variable. The compose file's model is
+not published to the host, so a laptop has to point at a model of its own —
+or search by words, which is what it does with the variable unset.
 
 ## Proposing
 

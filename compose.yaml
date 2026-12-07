@@ -75,6 +75,11 @@ services:
       # control this stack does not have. The language is set on the
       # `whisper` service below, and another implementation of the same API
       # may well honour this instead.
+      # Search by meaning, on this machine (ADR-0043): the `embedder`
+      # service below. Empty turns it off, and search is by words alone.
+      EVOMEM_EMBEDDING_URL: ${EVOMEM_EMBEDDING_URL-http://embedder:11434}
+      EVOMEM_EMBEDDING_MODEL: ${EVOMEM_EMBEDDING_MODEL:-snowflake-arctic-embed2:568m}
+      EVOMEM_EMBEDDING_MIN_SIMILARITY: ${EVOMEM_EMBEDDING_MIN_SIMILARITY:-}
     volumes:
       # The recordings. The notes are in PostgreSQL now; what still belongs
       # beside the process is the audio a note stands for (ADR-0018).
@@ -127,6 +132,35 @@ services:
     # Deliberately no `ports`. Nothing outside this network needs it, and
     # with authentication off that is what keeps it private.
 
+  # Embeddings, local and unpaid (ADR-0043).
+  #
+  # Ollama behind its OpenAI-compatible /v1/embeddings, the interface evomem
+  # speaks. Like whisper it publishes no port: nothing outside this network
+  # reaches it, and nothing here needs a key.
+  #
+  # Ollama does not pull a model on first use (docs.ollama.com, read
+  # 2026-12-06), so the container starts the server, pulls the model once
+  # into the volume, and stays up. Until the pull finishes the server's
+  # requests answer 404 and the worker in evomem tries again a minute later;
+  # search is by words alone meanwhile.
+  embedder:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      EMBEDDING_MODEL: ${EVOMEM_EMBEDDING_MODEL:-snowflake-arctic-embed2:568m}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        server=$$!
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        ollama pull "$$EMBEDDING_MODEL"
+        wait $$server
+    volumes:
+      # The model, so it is fetched once rather than on every start.
+      - embedder-data:/root/.ollama
+    # Deliberately no `ports`, for the same reason as whisper.
+
   web:
     build:
       context: .
@@ -142,3 +176,4 @@ volumes:
   db-data:
   server-data:
   whisper-data:
+  embedder-data:

@@ -12,6 +12,11 @@ type Server struct {
 	db   *database.DB
 	info Implementation
 
+	// search answers search_notes. The store's own full-text search
+	// unless SearchWith gave it one that also ranks by meaning
+	// (ADR-0043).
+	search Searcher
+
 	// ctx is what stdio requests run on. That transport, as this server
 	// implements it, has no request scope, so the process's context is the
 	// only one there is. HTTP requests bring their own (ADR-0041).
@@ -48,9 +53,24 @@ func New(ctx context.Context, db *database.DB, version string) *Server {
 		ctx = context.Background()
 	}
 	return &Server{
-		db:   db,
-		info: Implementation{Name: "evomem", Version: version},
-		ctx:  ctx,
+		db:     db,
+		info:   Implementation{Name: "evomem", Version: version},
+		ctx:    ctx,
+		search: db,
+	}
+}
+
+// Searcher is what search_notes asks. *database.DB is one; recall.Searcher,
+// which adds ranking by meaning, is the other.
+type Searcher interface {
+	Search(ctx context.Context, q database.SearchQuery) ([]database.SearchHit, error)
+}
+
+// SearchWith makes search_notes ask s instead of the store. Called once,
+// before the server answers anything.
+func (s *Server) SearchWith(search Searcher) {
+	if search != nil {
+		s.search = search
 	}
 }
 
