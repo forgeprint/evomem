@@ -4558,3 +4558,17 @@ arka planda gömer; tekrarlar listelenir, insan siler. Dal `recall-quality`,
 - Gerçek bir Obsidian vault'uyla denenmedi.
 - 2026-12-08, kullanıcı: yabancı notun `created_at`'i dosyanın zamanı kalır
   (arşiv bedeli kabul; ADR-0044'e yazıldı).
+
+## 2026-12-08 — Yığılmış PR'lar main'e ulaşmamıştı
+
+- #25 `main`'e squash ile birleşti; #26 ve #27 ise kendi taban dallarına
+  (`instruction-layer`, `mcp-over-http`) birleşti. Faz 7 ve 8 `main`'de yoktu.
+- Kullanıcı onayıyla `markdown-io`, `main`'in üstüne yeniden kuruldu
+  (`git rebase --onto origin/main 1a9ff49`). #25'in commit'leri düştü,
+  Faz 7–9'un üç commit'i kaldı. Eski uçla fark yalnızca `main`'deki iki
+  dependabot dosyası. `--force-with-lease` ile push edildi; #31'in tabanı
+  `main`, başlığı ve açıklaması üç fazı anlatıyor.
+- `ci.sh` yeşil. Yerel Flutter, `main`'deki very_good_analysis 11.1.0'ı
+  (Dart ^3.14) çözemiyor; SDK yükseltilmedi, mobil kontrolleri GitHub CI.
+- Ders: yığılı PR'da alttaki birleşince üstekinin tabanı `main`'e
+  çevrilmeden birleştirilmemeli.

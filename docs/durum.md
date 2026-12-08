@@ -4,14 +4,14 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-06 · Sürüm: **v0.1.1 yayında**
-CI: `main` yeşil (975027f, 2026-12-04). PR #25 (`instruction-layer`: talimat
-katmanı, Faz 6–12 planı, Faz 6) açık, check'leri yeşil, birleşmedi.
-Faz 7 işi **`mcp-over-http`** dalında, `instruction-layer`'ın üstünde,
-commit'li ve PR #25'in üstüne yığılı bir PR'da (taban `instruction-layer`;
-#25 birleşince taban `main` olur): MCP HTTP'de (ADR-0041) ve öneriler
-panelden de karara bağlanıyor (ADR-0042). Yerelde `./scripts/ci.sh` ve
-`scripts/test-postgres.sh` yeşil (2026-12-06).
+Son güncelleme: 2026-12-08 · Sürüm: **v0.1.1 yayında**
+`main`'de Faz 6 var (PR #25, 1232a2e). **Faz 7, 8 ve 9 PR #31'de**, taban
+`main`, faz başına bir commit. #26 ve #27 kendi taban dallarına
+(`instruction-layer`, `mcp-over-http`) birleşmişti, `main`'e değil;
+2026-12-08'de `markdown-io` dalı `main`'in üstüne yeniden kuruldu ve #31
+`main`'e yönlendirildi. Yerelde `./scripts/ci.sh` yeşil. Yerel Flutter SDK,
+`main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor) çözemiyor;
+mobil kontrolleri GitHub CI koşuyor.
 
 ---
 
@@ -110,8 +110,9 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 3. **Gerçek bot / gerçek Jira ile dene.** Adımlar `docs/api.md`'de.
 4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
-5. **PR #25'i oku ve birleştir** — ajan talimat katmanının hizalanması.
-   Faz 6–12 planı ve Faz 6'nın kod işleri de PR #25'te.
+5. **PR #31'i oku ve birleştir** — Faz 7–9 (MCP HTTP, anlamla arama,
+   Markdown). `instruction-layer`, `mcp-over-http`, `recall-quality`
+   dalları artık gereksiz; silmek senin kararın.
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
 7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
@@ -122,22 +123,20 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
 
 - **Faz 6'nın kod işleri bitti** (`ilerleme.md`, 2026-12-06 ikinci bölüm).
-  Kalan üç madde senin: PR #25, ADR-0017 notu, gerçek Telegram/Jira/uzak
+  Kalan iki madde senin: ADR-0017 notu, gerçek Telegram/Jira/uzak
   PostgreSQL denemesi.
 - **Faz 7'nin kod işleri bitti** (`ilerleme.md`, 2026-12-06 son iki bölüm):
   `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
   (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
   http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
-- **Faz 8 bitti; `recall-quality` dalında commit edildi, PR açıldı**
-  (taban `mcp-over-http`; #25 ve #26'dan sonra birleştirilmeli). Gerçek modelle ölçüldü: recall@5 tam metin
+- **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
   büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Denenmedi: compose'daki `server`'ın `embedder`'a ağ
   üzerinden ulaşması (ölçüm geçici, loopback'e açılmış bir konteynerle
   yapıldı).
-- **Faz 9 başladı: Markdown içe/dışa aktarım bitti; `markdown-io` dalında
-  commit edildi, PR açıldı** (taban `recall-quality`; #25, #26, #27'den
-  sonra birleştirilmeli). `evomem import` /
+- **Faz 9 başladı: Markdown içe/dışa aktarım bitti** (PR #31'in üçüncü
+  commit'i). `evomem import` /
   `evomem export`, ADR-0044. Faz 9'da kalan: Apple Notes (Shortcuts),
   ikinci çekme bağlayıcısı, toplu onayın yeniden ölçümü — her biri sırası
   gelince ayrı karar.
