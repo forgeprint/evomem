@@ -43,6 +43,8 @@ usage:
   evomem search -query <text> [-project <id>] [-limit <n>]
   evomem embed  [-batch <n>]
   evomem duplicates [-project <id>] [-threshold <0-1>]
+  evomem import [-project <id>] [-tainted] <folder>
+  evomem export [-project <id>] <folder>
   evomem list   [-project <id>] [-limit <n>]
   evomem delete <id>
   evomem projects
@@ -161,6 +163,10 @@ func run(args []string, out io.Writer, in io.Reader) error {
 		return cmdEmbed(rest, out)
 	case "duplicates":
 		return cmdDuplicates(rest, out)
+	case "import":
+		return cmdImport(rest, out)
+	case "export":
+		return cmdExport(rest, out)
 	case "search":
 		return cmdSearch(rest, out)
 	case "list":

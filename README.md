@@ -58,6 +58,32 @@ evomem serve
 webhook endpoints. Each needs its own secret in the environment, and an
 endpoint whose secret is unset is not served. See [docs/api.md](docs/api.md).
 
+### Markdown folders
+
+```sh
+evomem import -project vault ~/Obsidian/Vault   # every .md under it
+evomem export ~/evomem-notes                    # one file per note
+```
+
+Import skips hidden folders such as `.obsidian` and `.git`, and does not
+follow links. A file that matches a note's content exactly is not imported
+again. A vault's own properties, such as `tags`, are kept with the note but
+are not searched.
+
+Export writes `<project>/<date>-<id>.md`, with the note in `evomem_`
+properties at the top, and deletes nothing. Importing an exported file
+matches it to its note by id. If the file was edited after export, the
+edit comes back in, unless the note here is newer.
+
+A file whose note was deleted here is skipped, not restored. On a machine
+that syncs, run `evomem pull` before importing an old export: otherwise its
+older copies are pushed over newer ones.
+
+Notes are imported as your own. Pass `-tainted` for a folder somebody else
+wrote. Every file then becomes a new, tainted note, and no `evomem_` line is
+trusted. See
+[ADR-0044](docs/adr/0044-markdown-import-and-export.md).
+
 ## Syncing and archiving
 
 ```sh

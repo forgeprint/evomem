@@ -42,12 +42,16 @@ const (
 	// arrived as "manual" and was indistinguishable from one typed into
 	// the command line.
 	SourceMobile SourceType = "mobile"
+
+	// SourceMarkdown is a file from a folder of Markdown notes, imported
+	// by `evomem import` (ADR-0044).
+	SourceMarkdown SourceType = "markdown"
 )
 
 // KnownSourceTypes is what this build ships adapters for.
 var KnownSourceTypes = []SourceType{
 	SourceManual, SourceTelegram, SourceJira, SourceShortcut, SourceMCP, SourceAudio,
-	SourceMobile,
+	SourceMobile, SourceMarkdown,
 }
 
 // Validation failures a caller is expected to handle and report.

@@ -195,7 +195,13 @@ siler.
 Önce karar: hangi kaynak önce. Apple Notes'un genel bir bulut API'si yok
 (ADR-0025), yol Shortcuts → `/ingest`.
 - [ ] Apple Notes: Shortcuts tarifi + `source_type`, belgesiyle
-- [ ] Markdown içe aktarma ve dışa aktarma komutu
+- [x] Markdown içe aktarma ve dışa aktarma komutu — `evomem import` /
+      `evomem export` (ADR-0044); ilk kaynak olarak bu seçildi. Sapma:
+      onaylanan planda "yalnızca daha yeniyse" vardı. Uygulamada dosyanın
+      sürümü `max(evomem_updated_at, mtime)` oldu ve yazılan not şimdiki
+      zamanla tarihleniyor (senkron için). Silinen notun dosyası atlanıyor
+      (kullanıcı kararı); `-tainted` her dosyayı yabancı sayıyor (kullanıcı
+      kararı)
 - [ ] İkinci çekme bağlayıcısı (`core/connect` bugün yalnızca Jira)
 - [ ] Toplu onayı yeniden ölç (ADR-0021); gerçek `tainted` notlar birikince
 

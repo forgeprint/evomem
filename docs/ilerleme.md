@@ -4478,3 +4478,83 @@ arka planda gömer; tekrarlar listelenir, insan siler. Dal `recall-quality`,
 - compose `server` → `embedder` ağ yolu uçtan uca denenmedi.
 - "geri alma" → İngilizce rollback notu hiçbir tabanda bulunmuyor (0.049).
 - `embedder` volume'u ~1.2 GB, imaj ~2.6 GB (sıkıştırılmış) diskte duruyor.
+
+## 2026-12-06 — Faz 9: Markdown içe ve dışa aktarım
+
+### Kararlar (kullanıcı, hepsi önerilen)
+
+- İlk kaynak Markdown klasörü (Apple Notes ve ikinci bağlayıcı yerine).
+- Yeniden içe aktarım kopyalamaz: evomem'in dosyası id ile eşlenir, yabancı
+  dosya aynı projede birebir aynı içerik varsa atlanır.
+- Yabancı front matter içerikten ayrılır, metadata'da ham saklanır, dışa
+  aktarımda geri yazılır.
+- Not başına bir dosya; `source_type: markdown`, tainted değil (`-tainted`
+  bayrağı var).
+
+### Yapılan
+
+- Obsidian'ın Properties sayfası okundu (obsidian.md/help/properties,
+  2026-12-06): YAML, iki `---` arası, iç içe özellik desteklenmiyor. Buna
+  göre metadata iç içe değil, JSON metni olarak tek satır yazılıyor; her
+  değer JSON string (aynı zamanda geçerli YAML çift tırnaklı scalar), YAML
+  ayrıştırıcı gerekmedi (ADR-0002).
+- ADR-0044. `core/markdown`: `Encode`/`Decode`/`FileName`, `Import`/`Export`.
+  `models.SourceMarkdown`. `evomem import [-project] [-tainted] <klasör>`,
+  `evomem export [-project] <klasör>`. README'ye bölüm.
+- Plandan bir adım öteye gidildi (ADR'de): dışa aktarılan dosyanın mtime'ı
+  notun `updated_at`'ine ayarlanıyor; içe aktarımda dosyanın sürümü
+  `max(evomem_updated_at, mtime)`. Böylece Obsidian'da düzenlenmiş bir
+  dışa aktarım dosyası geri gelince notu güncelliyor; içerik ve ham başlık
+  aynıysa saat ne derse desin hiçbir şey yazılmıyor. Burada daha yeni bir
+  düzenleme `Absorb` kuralıyla korunuyor.
+- Klasör adı: harf, rakam, `-_.` kalıyor, gerisi ve baştaki `.` yüzde
+  kodlanıyor (`..` ya da gizli klasör olamıyor). Dosyalar 0600, klasörler
+  0700. Gizli klasörler ve sembolik bağlar atlanıyor; dosya sınırı 4 MiB.
+
+### Doğrulama
+
+- `core/markdown` 22 test; yedi kural mutasyonla kırıldı ve her biri bir
+  testi kırmızıya çevirdi (gizli klasör, sembolik bağ, tekrar, aynı sürüm,
+  mtime, baştaki nokta, Chtimes). Komut testleri önce kırmızı, sonra yeşil.
+
+### Danışman incelemesinden sonra
+
+- **Senkron hatası düzeltildi.** İlk sürüm notları dosyanın eski tarihiyle
+  yazıyordu. Senkron `(updated_at, id)` > imleç ile ittiği için bu notlar
+  aynaya hiç gitmezdi, arşiv de onları senkronlanmış sanıp silerdi. Artık
+  içe aktarımın yazdığı her not şimdiki zamanla tarihleniyor; yabancı
+  dosyanın mtime'ı `created_at`'te kalıyor. Mevcut not `Update` ile
+  güncelleniyor. Test: imleç "şimdi"deyken içe aktarılan iki not
+  `PendingCount`'ta görünüyor.
+- **Kullanıcı kararları:** silinen notun dosyası atlanıyor ve söyleniyor
+  (`DB.Deleted`, tombstone tablosu; her iki arka uçta test edildi);
+  `-tainted` hiçbir `evomem_` satırına güvenmiyor, her dosya yabancı.
+- Bağlantı olan kök klasör çözülüyor (WalkDir bağlantı köke girmiyordu, 0
+  not sessizce). `._` dosyaları atlanıyor. UTF-8 olmayan ya da NUL içeren
+  dosya atlanıyor (PostgreSQL'de tüm koşuyu düşürürdü).
+- Değerler tek tırnaklı ve tırnaksız da okunuyor (Obsidian başlığı yeniden
+  yazarsa diye; Obsidian'la denenmedi). Saklanan başlıktaki `evomem_` ya da
+  `---` satırları dışa aktarımda `# ` ile yoruma çevriliyor.
+- Dokuz yeni kural mutasyonla kırıldı, her biri bir testi kırmızıya çevirdi.
+- İkinci danışman turu: kopyalanmış ama düzenlenmemiş bir export (`cp -r`,
+  clone; mtime yeni) burada yapılmış daha yeni düzenlemenin üstüne
+  yazıyordu. Export artık `evomem_hash` yazıyor (çözülmüş içerik + saklanan
+  başlık + metadata JSON üzerinden SHA-256). mtime yalnızca hash
+  tutmuyorsa (dosya düzenlenmişse) sayılıyor. Tombstone yalnızca not
+  burada yoksa kontrol ediliyor (geri yüklemeden sonra not tombstone'la
+  birlikte var olabilir). `-tainted` komut seviyesinde test edildi.
+  Üçü de testle ve mutasyonla doğrulandı.
+- ADR'deki arşiv cümlesi koda göre düzeltildi (arşiv `created_at` ile
+  seçiyor, yalnızca senkronlanmışları). Yeni bedeller: pull'dan önce içe
+  aktarım aynayı eski içerikle ezer (README'de uyarı); `Forget` tombstone
+  bırakmaz; yabancı notun eski `created_at`'i senkron + arşivden sonra onu
+  yerelden düşürür.
+- MCP `source_type` açıklamasına `markdown`; SECURITY.md'ye paragraf.
+
+### Açık
+
+- Yabancı dosya içe aktarıldıktan sonra düzenlenirse yeni not olur (bedel).
+- Arşivlenmiş tombstone'u olan silinmiş not eski export'tan geri gelir.
+- Gerçek bir Obsidian vault'uyla denenmedi.
+- 2026-12-08, kullanıcı: yabancı notun `created_at`'i dosyanın zamanı kalır
+  (arşiv bedeli kabul; ADR-0044'e yazıldı).

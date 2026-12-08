@@ -76,7 +76,7 @@ func (s *Server) listTools() map[string]any {
 			"inputSchema": object(map[string]any{
 				"query":       str("What to look for. A match by words needs all of them in the note; a match by meaning does not. This is not a query language: operators and punctuation are ignored."),
 				"project_id":  str("Narrow to one project. Omit to search everything; `list_projects` says what projects exist."),
-				"source_type": str("Narrow to one source, such as telegram, jira, shortcut, audio or manual."),
+				"source_type": str("Narrow to one source, such as telegram, jira, shortcut, audio, markdown or manual."),
 				"prefix":      map[string]any{"type": "boolean", "description": "Match the last word as a prefix. For a word the user has not finished typing."},
 				"limit":       integer(fmt.Sprintf("At most this many hits (default %d).", defaultSearchLimit)),
 			}, "query"),
@@ -95,7 +95,7 @@ func (s *Server) listTools() map[string]any {
 			"description": "Read what is remembered about one project, newest first. Use this to pick up context at the start of a task; use `search_notes` when looking for something specific.",
 			"inputSchema": object(map[string]any{
 				"project_id":  str("The project to read. `list_projects` says what exists."),
-				"source_type": str("Narrow to one source, such as telegram, jira, shortcut, audio or manual."),
+				"source_type": str("Narrow to one source, such as telegram, jira, shortcut, audio, markdown or manual."),
 				"limit":       integer(fmt.Sprintf("At most this many notes (default %d).", defaultContextLimit)),
 				"offset":      integer("Skip this many notes, to read further back than one call returns."),
 			}, "project_id"),

@@ -135,9 +135,14 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Denenmedi: compose'daki `server`'ın `embedder`'a ağ
   üzerinden ulaşması (ölçüm geçici, loopback'e açılmış bir konteynerle
   yapıldı).
-- **Faz 9–12'nin her biri bir kararla başlıyor**; karar verilmeden ve ADR'si
-  yazılmadan kod yazılmaz. Açık kararlar:
-  - Faz 9: hangi kaynak önce
+- **Faz 9 başladı: Markdown içe/dışa aktarım bitti; `markdown-io` dalında
+  commit edildi, PR açıldı** (taban `recall-quality`; #25, #26, #27'den
+  sonra birleştirilmeli). `evomem import` /
+  `evomem export`, ADR-0044. Faz 9'da kalan: Apple Notes (Shortcuts),
+  ikinci çekme bağlayıcısı, toplu onayın yeniden ölçümü — her biri sırası
+  gelince ayrı karar.
+- **Faz 10–12'nin her biri bir kararla başlıyor**; karar verilmeden ve
+  ADR'si yazılmadan kod yazılmaz. Açık kararlar:
   - Faz 10: kümelerin sunucu → istemci yolu (ADR-0012, ADR-0024, ADR-0034)
   - Faz 11: mağaza dağıtımı isteniyor mu
   - Faz 12: CI'a `-race` / staticcheck (ADR-0001, ADR-0002); imajın yeri
@@ -179,6 +184,11 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
   başı anlamla aranıyor: Ollama girdiyi 2048 token'da kesiyor (ölçüldü;
   `num_ctx` 8192 verilince de), Türkçede ~8.400 karakter. → ADR-0043
 - **Jira imzasında replay penceresi yok.** → ADR-0010
+- **İçe aktarılmış yabancı bir Markdown dosyası sonradan düzenlenirse yeniden
+  içe aktarımda yeni not olur** (id'si yok, içerik artık eşleşmiyor);
+  `evomem duplicates` ikisini listeler. Vault özellikleri (`tags`) aranmıyor.
+  Silinen notun dosyası, tombstone'u arşivlenene kadar atlanıyor; sonra eski
+  export onu geri getirir. Gerçek Obsidian ile denenmedi. → ADR-0044
 - **Yeni bir adaptör `MarkTainted` çağırmayı unutursa** özellik sessizce
   kaybolur; gözden geçirme maddesi. → ADR-0009
 - **Arşivleme senkronize edilmemiş notu silmiyor.** → ADR-0012

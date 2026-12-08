@@ -601,3 +601,30 @@ func TestAwaitingTranscriptionHonoursTheLimit(t *testing.T) {
 		t.Errorf("got %d notes, want 2", len(got))
 	}
 }
+
+func TestDeletedSaysWhetherANoteWasDeletedHere(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+	gone := newNote("evomem", "silinecek")
+	kept := newNote("evomem", "kalacak")
+	for _, n := range []*models.Note{gone, kept} {
+		if err := db.Create(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Delete(ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]bool{gone.ID: true, kept.ID: false, models.NewULID(): false} {
+		got, err := db.Deleted(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("Deleted(%s) = %v, want %v", id, got, want)
+		}
+	}
+	if _, err := db.Deleted(ctx, "not-an-id"); err == nil {
+		t.Error("no error for an identifier that is not one")
+	}
+}
