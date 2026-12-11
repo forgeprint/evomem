@@ -197,7 +197,10 @@ siler.
 (ADR-0025), yol Shortcuts → `/ingest`.
 **Karar verildi (2026-12-12, kullanıcı):** Apple Notes için Shortcuts tarifi
 yazılır (deneme [SEN]); ikinci çekme bağlayıcısı **GitHub** (issue/PR).
-- [ ] Apple Notes: Shortcuts tarifi + `source_type`, belgesiyle
+- [x] Apple Notes: Shortcuts tarifi — 2026-12-12, `docs/api.md` "From Apple
+      Notes" (ADR-0047 §3). Sapma: yeni `source_type` yok, `shortcut` kalıyor.
+      Apple'ın sayfaları başlık (Headers) alanını ve Notes'un paylaşımı
+      vermesini belgelemiyor → tarifte "unchecked"; cihazda deneme **[SEN]**
 - [x] Markdown içe aktarma ve dışa aktarma komutu — `evomem import` /
       `evomem export` (ADR-0044); ilk kaynak olarak bu seçildi. Sapma:
       onaylanan planda "yalnızca daha yeniyse" vardı. Uygulamada dosyanın
@@ -205,7 +208,10 @@ yazılır (deneme [SEN]); ikinci çekme bağlayıcısı **GitHub** (issue/PR).
       zamanla tarihleniyor (senkron için). Silinen notun dosyası atlanıyor
       (kullanıcı kararı); `-tainted` her dosyayı yabancı sayıyor (kullanıcı
       kararı)
-- [ ] İkinci çekme bağlayıcısı (`core/connect` bugün yalnızca Jira)
+- [x] İkinci çekme bağlayıcısı — 2026-12-12, **GitHub** (issue + PR,
+      `-query owner/repo`), CLI, sunucu ve panel (ADR-0047). Yolda bulunan
+      hata da düzeldi: her çekiş her öğeyi yeniden kopyalıyordu; artık
+      `source_ref` ile aynı not güncelleniyor. Gerçek token'la deneme **[SEN]**
 - [ ] Toplu onayı yeniden ölç (ADR-0021); gerçek `tainted` notlar birikince
 
 ## Faz 10: Küme sync

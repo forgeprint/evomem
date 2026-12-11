@@ -52,6 +52,7 @@ usage:
   evomem endorse <id> [-dry-run]
   evomem clusters [-project <id>] [-show <id>] [-delete <id>]
   evomem connect [-add jira -project <id> -url <base> -account <email> -query <jql>]
+                 [-add github -project <id> -query <owner/repo> [-url <enterprise api>]]
   evomem pull-sources
   evomem organize [-project <id>] [-dry-run]
   evomem tokens [-add <name> | -revoke <id>]

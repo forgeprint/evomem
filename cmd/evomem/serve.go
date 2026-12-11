@@ -65,9 +65,7 @@ func cmdServe(args []string, out io.Writer) error {
 		SecretKey: os.Getenv("EVOMEM_SECRET_KEY"),
 		Pull: func(ctx context.Context, key database.SecretKey) (connect.Result, error) {
 			// The panel asks; this is where the connectors are named.
-			return connect.Run(ctx, db, key, map[string]connect.Puller{
-				"jira": connect.NewJiraPuller(),
-			}, io.Discard)
+			return connect.Run(ctx, db, key, connect.Pullers(), io.Discard)
 		},
 		Organize: func(ctx context.Context, key database.SecretKey, project string, dryRun bool) (api.OrganizeResult, error) {
 			// The panel asks; this is where the model is named.

@@ -254,6 +254,10 @@ class _ConnectionRow extends StatelessWidget {
   }
 }
 
+const _jira = 'jira';
+const _github = 'github';
+const _githubApi = 'https://api.github.com';
+
 /// Connects a source. The token is typed here, sent once, and never read
 /// back: the server does not return it (ADR-0026).
 class _ConnectForm extends ConsumerStatefulWidget {
@@ -274,6 +278,12 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
   final _project = TextEditingController(text: 'default');
   bool _busy = false;
 
+  /// Which source this connects. GitHub needs no account and names its
+  /// repository where Jira takes JQL (ADR-0047).
+  String _source = _jira;
+
+  bool get _isGitHub => _source == _github;
+
   @override
   void dispose() {
     for (final controller in [_url, _account, _query, _secret, _project]) {
@@ -286,11 +296,12 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
     setState(() => _busy = true);
     try {
       final service = await ref.read(sourceServiceProvider.future);
+      final url = _url.text.trim();
       await service.connect(
-        sourceType: 'jira',
+        sourceType: _source,
         projectId: _project.text.trim(),
-        baseUrl: _url.text.trim(),
-        account: _account.text.trim(),
+        baseUrl: _isGitHub && url.isEmpty ? _githubApi : url,
+        account: _isGitHub ? '' : _account.text.trim(),
         query: _query.text.trim(),
         secret: _secret.text,
       );
@@ -319,43 +330,63 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Connect Jira', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Connect a source',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: _jira, label: Text('Jira')),
+              ButtonSegment(value: _github, label: Text('GitHub')),
+            ],
+            selected: {_source},
+            onSelectionChanged: (choice) =>
+                setState(() => _source = choice.single),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _url,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Site address',
-              hintText: 'https://you.atlassian.net',
-              border: OutlineInputBorder(),
+              hintText: _isGitHub ? _githubApi : 'https://you.atlassian.net',
+              helperText: _isGitHub
+                  ? 'Leave empty for github.com; an Enterprise host otherwise'
+                  : null,
+              border: const OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _account,
-            decoration: const InputDecoration(
-              labelText: 'Account email',
-              helperText: 'Jira takes the email, not the username',
-              border: OutlineInputBorder(),
+          if (!_isGitHub) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _account,
+              decoration: const InputDecoration(
+                labelText: 'Account email',
+                helperText: 'Jira takes the email, not the username',
+                border: OutlineInputBorder(),
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _secret,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'API token',
+            decoration: InputDecoration(
+              labelText: _isGitHub ? 'Access token' : 'API token',
               helperText:
                   'Sent once and sealed on the server; never shown again',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _query,
-            decoration: const InputDecoration(
-              labelText: 'JQL',
-              hintText: 'project = EVO ORDER BY updated DESC',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: _isGitHub ? 'Repository' : 'JQL',
+              hintText: _isGitHub
+                  ? 'owner/repo'
+                  : 'project = EVO ORDER BY updated DESC',
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),

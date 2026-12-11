@@ -4771,3 +4771,39 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 - Sıra: Faz 9 → 12 → 10 → 11; mobil işler #34'ün geri alması dalda olduğu
   için yerel SDK'yla koşabiliyor. Mobilde "bitti" = CI yeşil (yerel SDK
   sabitli olan değil; kilit dosyasındaki yerel değişiklikler işlenmez).
+
+## 2026-12-12 — Faz 9: GitHub bağlayıcısı, Apple Notes tarifi (ADR-0047)
+
+- **Yolda bulunan hata:** `connect.Run` her öğeyi `Create` ediyordu, Jira
+  imleci tam okumada boşa dönüyordu → her `pull-sources` bütün sorguyu bir
+  kez daha kopyalıyordu. Artık puller öğenin adresini `source_ref` olarak
+  koyuyor; `Run` aynı kaynak + proje + adreste not varsa: değişmemişse
+  dokunmuyor (onay kalıyor), değişmişse yerinde güncelliyor ve yeniden
+  tainted yapıyor. `NoteBySourceRef` iki arka uçta (json_extract /
+  `::jsonb ->>`), dizinsiz tarama. Eski Jira kopyaları `source_ref`'siz
+  kalıyor; bir sonraki çekiş her issue için bir not daha ekler, sonra
+  güncellenir.
+- **GitHub:** `GET /repos/{o}/{r}/issues`, `state=all&sort=updated&
+  direction=asc&per_page=100&since=<imleç>`, `link` başlığındaki `next`,
+  en çok 20 sayfa, başka hosta giden bağlantı reddediliyor (token sızmasın),
+  `403/429` + `x-ratelimit-remaining: 0` → sıfırlanma zamanıyla hata.
+  Belgeler docs.github.com'dan 2026-12-12'de okundu (bir alt ajan,
+  sayfa adresleri ADR'de). `since`'in kapsayıcı olup olmadığı belgede
+  yok; güncelleme kuralı bunu zararsız kılıyor.
+- CLI (`-add github`, adres varsayılanı api.github.com), sunucu
+  (`connect.Pullers()` tek yerde), panelde Jira/GitHub seçimi (widget
+  testi). Dart `knownSourceTypes`'a `mobile`, `markdown`, `github`.
+- **Apple Notes:** `docs/api.md`'de tarif. Apple'ın sayfalarından
+  doğrulananlar: Show in Share Sheet, girdi türleri, Get Contents of URL
+  (POST, Request Body File), iCloud Sync. Doğrulanamayanlar "unchecked":
+  Headers alanı, Notes'un paylaşımda ne gönderdiği.
+- Mutasyon: sekiz; biri kaçtı (başka host testi çözülemeyen bir adres
+  kullanıyordu, istek zaten düşüyordu) → ikinci gerçek test sunucusuyla
+  token'ın gitmediği doğrulanıyor.
+- **Hata (benim):** yeni CLI testi `withStore` olmadan yazıldı ve bir kez
+  gerçek `~/.evomem/evomem.db`'ye yazdı: bir test bağlantısı eklendi ve
+  dosya bu dalın şemasına (8) göçtü; önceki sürümü bakılmadan geçti,
+  bilinmiyor. Notlar (3) yerinde. Önce yedek alındı
+  (scratchpad'de `evomem-local-backup-20261212.db`), test bağlantısı
+  `connect -remove` ile silindi, test düzeltildi. Şema 8'de kaldı: eski bir
+  ikili (şema < 8) bu dosyayı artık açmayabilir. Kullanıcıya bildirildi.

@@ -91,6 +91,44 @@ arrived under the user's own token carrying what the user dictated.
 and `Content-Type: text/plain`, Request Body `File`, and pass the dictated or
 selected text. Put the project in the URL's query string.
 
+### From Apple Notes
+
+Apple Notes has no API to pull from, so a Shortcut sends the note instead
+([ADR-0047](adr/0047-github-pull-source-and-pulled-items-update.md) §3). It
+arrives as `source: shortcut`, under your token, untainted.
+
+**Not tried on a device yet.** Each step below is marked either with the Apple
+page it comes from (read 2026-12-12) or as unchecked.
+
+1. Make a new shortcut. Open **Details** and turn on **Show in Share Sheet**.
+   A new action appears at the start of the shortcut: it defines the input
+   the shortcut accepts. Limit it to **Text** and **Rich text**.
+   — *Launch a shortcut from another app*, and *Limit the input for a
+   shortcut*, in the Shortcuts User Guide.
+2. Add **Get Contents of URL**, with your server's address plus
+   `/ingest?project=<project>` as the URL. Tap **Show More** and set the
+   method to **POST**. Set **Request Body** to **File**, and give it the
+   shortcut's input. — *Request your first API*.
+3. Add two headers: `Authorization: Bearer <token>` and
+   `Content-Type: text/plain`. — **Unchecked.** Apple's pages do not describe
+   a headers field. Without the `Authorization` header the answer is `401`.
+4. In Notes, open a note, tap **Share** and pick the shortcut. —
+   **Unchecked.** Apple's pages neither say that Notes offers its notes to a
+   shortcut nor what type it sends. If rich text arrives as HTML, the note is
+   stored as that HTML.
+5. Turn on **iCloud Sync** in Shortcuts to have the shortcut on every device
+   signed in to the same Apple Account. — *Sync shortcuts*.
+
+The phone has to reach the server. From outside your network that means the
+tunnel in `durum.md`.
+
+Pages, at support.apple.com/guide/shortcuts/:
+
+- `run-a-shortcut-from-another-app-apd163eb9f95`
+- `limit-the-input-for-a-shortcut-apd8195f96d6`
+- `request-your-first-api-apd58d46713f`
+- `sync-shortcuts-apdb3a4240b0`
+
 ## POST /telegram/webhook
 
 Register the webhook with a secret, and pass the same secret to `serve`:
@@ -155,6 +193,30 @@ curl -X POST http://127.0.0.1:8765/jira/webhook \
 The `sed` matters: some OpenSSL builds print `SHA2-256(stdin)= <hex>` and
 others print the hex alone, so taking a fixed field gives an empty signature
 and a puzzling 403.
+
+## Pulling from Jira and GitHub
+
+A webhook is a source pushing to this server; a pull is this server asking a
+source, when a person says so: `evomem pull-sources`, or **Sync now** under Sources in the
+panel ([ADR-0025](adr/0025-pull-connectors.md)). Connect once; the token is
+read from stdin and sealed with `EVOMEM_SECRET_KEY`:
+
+```sh
+evomem connect -add jira -project evomem -url https://you.atlassian.net \
+  -account you@example.com -query 'project = EVO ORDER BY updated DESC'
+evomem connect -add github -project evomem -query forgeprint/evomem
+```
+
+GitHub pulls the repository's issues and pull requests, updated since the
+last pull. `-url` names a GitHub Enterprise host and defaults to
+`https://api.github.com`. A fine-grained token with read access to the
+repository's issues and pull requests is enough.
+
+Each item becomes one note, marked as third-party content. Its address is
+kept as `source_ref`, so pulling the same item again updates that note
+instead of adding a copy. A changed item is marked unread again; an
+unchanged one keeps an endorsement
+([ADR-0047](adr/0047-github-pull-source-and-pulled-items-update.md)).
 
 ## Third-party content is marked
 
