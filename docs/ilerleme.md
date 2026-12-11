@@ -4807,3 +4807,14 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   (scratchpad'de `evomem-local-backup-20261212.db`), test bağlantısı
   `connect -remove` ile silindi, test düzeltildi. Şema 8'de kaldı: eski bir
   ikili (şema < 8) bu dosyayı artık açmayabilir. Kullanıcıya bildirildi.
+
+## 2026-12-12 — Faz 12 başladı: `-race` taraması
+
+- `go test -race ./...` (yerel, ~23 sn): tek yarış, `core/api`
+  `TestListenAndServeStopsOnContextCancel` — test `Addr()`'ı okurken başka
+  goroutine `Listen` içinde yazıyordu (main'de de var). Test artık önce
+  `Listen`, sonra `Serve`; yarış yok, tüm paketler temiz.
+- Açık: `-race` için ADR (ADR-0001 CGO_ENABLED=0 ile ilişkisi resmi Go
+  belgesinden doğrulanmalı — linux'ta `-race` cgo ister mi?), CI'ya
+  eklenmesi, PostgreSQL testleri CI'da, yedek/geri yükleme tarifi, erişim
+  günlüğü döndürme, GHCR iş akışı, kurulum betiği. Sonra Faz 10, 11.
