@@ -133,8 +133,10 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   `get_note` 20.000 karakterlik parçalar; "biri hariç hepsi" ikinci turu
   (`partial`); kelime parçası için trigram dizini, şema 8. Modelsiz tam
   metin: ADR-0043 kümesi 0.087 → 0.152, kelime parçası / tanımlayıcı / yol
-  / fazla kelime → 1.0; hibrit 0.696 → 0.739; yok-konu sorguları 0 / 8,
-  değişmedi (ADR-0045 §7). Sırada: push ve PR (senin onayınla), sonra
+  / fazla kelime → 1.0; hibrit 0.696 → 0.739; yok-konu sorguları tam
+  metinde 0, hibritte 11, Faz 13'ten önceyle aynı (ADR-0045 §7). pg_trgm
+  kuramayan bir PostgreSQL rolünün deposu yine açılıyor, yalnız kelime
+  parçası araması kapalı. Sırada: push ve PR (senin onayınla), sonra
   "Plan dışı: anlam tabanı" kararı.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği

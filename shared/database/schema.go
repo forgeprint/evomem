@@ -376,6 +376,12 @@ func (d *DB) createSchema(ctx context.Context) error {
 				return fmt.Errorf("database: creating the search index: %w\n%s", err, stmt)
 			}
 		}
+		for _, stmt := range postgresSubstringSchema {
+			if _, err := d.write.ExecContext(ctx, stmt); err != nil {
+				d.substringOff = fmt.Errorf("%w: %v", ErrSubstringOff, err)
+				break
+			}
+		}
 		return nil
 	}
 	if _, err := d.write.ExecContext(ctx, schemaSQL); err != nil {

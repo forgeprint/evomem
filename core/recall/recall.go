@@ -156,7 +156,11 @@ func (s *Searcher) byWords(ctx context.Context, q database.SearchQuery, depth in
 		return nil, err
 	}
 	parts, err := s.store.SearchSubstring(ctx, wide)
-	if err != nil {
+	switch {
+	case errors.Is(err, database.ErrSubstringOff):
+		// Words are still there to search, as when the model is down.
+		fmt.Fprintf(s.log, "recall: %v\n", err)
+	case err != nil:
 		return nil, err
 	}
 

@@ -50,8 +50,10 @@ least two words in common, and a two-word query does not fall back at all.
 left out), and a query that long is a sentence the model searches better.
 
 - **The answer says it is a fallback.** An agent must be able to tell "these
-  notes hold most of your words" from "these notes match". A full match is
-  never mixed with partial ones.
+  notes hold most of your words" from "these notes match". A match by
+  every word is never mixed with partial ones. When there is none, a note
+  that holds every word, some only inside longer ones (§3), comes first,
+  unmarked; the partial ones follow, marked.
 - **No item adds a hit to a query about a topic no note covers.** The
   fixture gains absent-topic queries that share one ordinary word with a
   note; without them the second pass would meet this vacuously. The bar is
@@ -77,15 +79,17 @@ search about nothing.
 counted, not tokens, because no tokenizer is available here (ADR-0002).
 `search_notes` and `get_project_context` keep their 2,000-character cut.
 
-### 3. Trigram matching folds nothing, on both backends
+### 3. Trigram matching for part of a word, on both backends
 
 - **SQLite:** a second FTS5 table with `tokenize='trigram'`, without
   `remove_diacritics`.
 - **PostgreSQL:** `pg_trgm` with a `gin_trgm_ops` index over the raw content.
 
 Both match regardless of letter case and treat Turkish letters as letters of
-their own. A note must hold every part of three or more characters; shorter
-parts are left out of the query.
+their own. A note must hold every part. A query with a part under three
+characters gets nothing from this index: leaving the part out would answer
+"every part" with "some parts", which §1 refused. Measured: leaving it out
+answered `kahve mi` and `go webhook`, absent topics, with 3 notes.
 
 **As built (2026-12-11), three things differ from the paragraph above:**
 
@@ -117,9 +121,14 @@ Trigrams are for identifiers and paths, which are mostly ASCII. Typing
 folds `ı` (ADR-0003).
 
 `pg_trgm` is a trusted extension: a user with CREATE on the database can
-install it (postgresql.org/docs/current/pgtrgm.html, read 2026-12-11). As
-with `unaccent`, a store that cannot create it says so about search rather
-than failing to open.
+install it (postgresql.org/docs/current/pgtrgm.html, read 2026-12-11). A
+store whose role cannot create it still opens, with this search off and the
+reason logged on every search; the word index and the model are unaffected.
+Not as with `unaccent`, whose failure stops the store opening: a schema-7
+store whose `unaccent` somebody else installed opened before this and has
+to open after it. Checked on 17: `CREATE EXTENSION IF NOT EXISTS` skips an
+installed extension without asking for the privilege, and refuses a new one
+to a role without CREATE on the database.
 
 ### 4. The phone is not part of this
 
@@ -200,6 +209,13 @@ row is as in §6.
 
 The "any of the words" row was measured with full text only, on a
 throwaway change, and kept for the record.
+
+After item 4, three absent queries joined the fixture (54 queries): a short
+word beside one a note holds, `kahve mi`, `AI deploy`, `go webhook`. With
+short parts left out of the substring query they took 3 hits on full text;
+§3 now refuses such a query, and they take 0. On the hybrid they take 3
+both at `cc7f748`, before any of phase 13's code, and now, from the model
+alone. Absent topics overall: full text 0 → 0, hybrid 11 → 11.
 
 ## Consequences
 

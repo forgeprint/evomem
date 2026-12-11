@@ -438,7 +438,7 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 		partial = partial || v.Partial
 	}
 	if partial {
-		fmt.Fprintf(&b, "No note holds every word of %q. %d note(s) found; those marked hold all but one.\n", args.Query, len(views))
+		fmt.Fprintf(&b, "No note holds every word of %q as a word of its own. %d note(s) found; those marked hold all but one.\n", args.Query, len(views))
 	} else {
 		fmt.Fprintf(&b, "%d note(s) matching %q.\n", len(views), args.Query)
 	}

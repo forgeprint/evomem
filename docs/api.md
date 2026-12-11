@@ -419,8 +419,8 @@ or, when no note holds every one, all but one of three to eight words, with
 the hit marked `"partial": true`
 ([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §1). After
 those come notes that hold every word only inside a longer one (`veritaban`
-in `Veritabanı`, `secret_tok` in `secret_token`), newest first; parts under
-three characters are left out (§3). With
+in `Veritabanı`, `secret_tok` in `secret_token`), newest first; a query with a
+part under three characters skips this step (§3). With
 `EVOMEM_EMBEDDING_URL` set they search by meaning as well, and merge the two
 rankings by reciprocal rank fusion
 ([ADR-0043](adr/0043-semantic-search-beside-full-text.md)):

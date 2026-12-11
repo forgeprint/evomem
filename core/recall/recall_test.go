@@ -283,3 +283,28 @@ func TestPartOfAWordIsNotAMissingWord(t *testing.T) {
 		t.Error("a note holding every word, one as part of another, is marked partial")
 	}
 }
+
+type noSubstrings struct{ *database.DB }
+
+func (noSubstrings) SearchSubstring(context.Context, database.SearchQuery) ([]database.SearchHit, error) {
+	return nil, database.ErrSubstringOff
+}
+
+// A store with part-of-word search off still searches by words, and says why
+// the rest is missing.
+func TestAStoreWithoutSubstringsSearchesByWords(t *testing.T) {
+	db := store(t)
+	a := note(t, db, "veritabanı kilitlendi")
+
+	var log bytes.Buffer
+	hits, err := New(noSubstrings{db}, nil, &log).Search(context.Background(), database.SearchQuery{Text: "kilitlendi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].Note.ID != a.ID {
+		t.Fatalf("hits %v", ids(hits))
+	}
+	if !strings.Contains(log.String(), "part-of-word search is off") {
+		t.Errorf("log %q does not say why", log.String())
+	}
+}

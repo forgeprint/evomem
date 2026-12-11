@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -17,18 +18,27 @@ import (
 // falls back to scanning every row.
 const minSubstringRunes = 3
 
+// ErrSubstringOff is what SearchSubstring answers when the store could not
+// build its index. The store opens without it (postgresSubstringSchema).
+var ErrSubstringOff = errors.New("database: part-of-word search is off")
+
 // substringSnippetRunes is how much text a substring snippet keeps on each
 // side of the match.
 const substringSnippetRunes = 80
 
 // SearchSubstring finds notes that contain every part of the query inside a
-// word: veritaban in Veritabanı, tok in secret_token (ADR-0045 §3). Parts
-// shorter than three characters are left out. Newest first: a substring
+// word: veritaban in Veritabanı, tok in secret_token (ADR-0045 §3). A query
+// with a part shorter than three characters finds nothing here: leaving the
+// part out would answer "every part" with "some parts", which is the
+// fallback ADR-0045 §1 measured and refused. Newest first: a substring
 // match carries no relevance that both backends can compute alike.
 //
 // It is a second list beside Search, not a replacement. Prefix searches do
 // not use it: a prefix is already part of a word.
 func (d *DB) SearchSubstring(ctx context.Context, q SearchQuery) ([]SearchHit, error) {
+	if d.substringOff != nil {
+		return nil, d.substringOff
+	}
 	parts := substringTerms(q.Text)
 	if len(parts) == 0 {
 		return nil, nil
@@ -98,8 +108,8 @@ func (d *DB) SearchSubstring(ctx context.Context, q SearchQuery) ([]SearchHit, e
 	return out, nil
 }
 
-// substringTerms splits a query as searchTerms does, keeping the parts long
-// enough to look up. It does not fold ı to i, which the word index does: the
+// substringTerms splits a query as searchTerms does. It returns nil when a
+// part is too short to look up. It does not fold ı to i, which the word index does: the
 // substring index keeps ı, so a query with ı has to keep it to find it. It
 // folds İ to i, as the substring index and PostgreSQL's ILIKE both do.
 func substringTerms(text string) []string {
@@ -108,9 +118,10 @@ func substringTerms(text string) []string {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 	}) {
 		term = strings.ReplaceAll(term, "İ", "i")
-		if utf8.RuneCountInString(term) >= minSubstringRunes {
-			parts = append(parts, term)
+		if utf8.RuneCountInString(term) < minSubstringRunes {
+			return nil
 		}
+		parts = append(parts, term)
 	}
 	return parts
 }

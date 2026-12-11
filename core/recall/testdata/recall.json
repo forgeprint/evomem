@@ -83,6 +83,9 @@
     {"text": "kahve falı", "want": [], "kind": "absent-shared-word", "gap": "shares kahve"},
     {"text": "kapı kilit tamiri", "want": [], "kind": "absent-substring", "gap": "kilit is inside kilitlendi"},
     {"text": "web tasarım ajansı", "want": [], "kind": "absent-substring", "gap": "web is inside webhook"},
-    {"text": "dağ yürüyüşü rotası", "want": [], "kind": "absent-substring", "gap": "dağ is inside dağıtım"}
+    {"text": "dağ yürüyüşü rotası", "want": [], "kind": "absent-substring", "gap": "dağ is inside dağıtım"},
+    {"text": "kahve mi", "want": [], "kind": "absent-substring", "gap": "mi is too short for a trigram; kahve is in a note"},
+    {"text": "AI deploy", "want": [], "kind": "absent-substring", "gap": "AI is too short for a trigram; deploy is in a note"},
+    {"text": "go webhook", "want": [], "kind": "absent-substring", "gap": "go is too short for a trigram; webhook is in a note"}
   ]
 }

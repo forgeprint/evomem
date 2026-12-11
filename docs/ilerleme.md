@@ -4705,3 +4705,22 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 - Push ve PR kullanıcı onayı bekliyor.
 - "Plan dışı: anlam tabanı" (hibrit sızıntısı) karar bekliyor.
 - `ILIKE`'ın başka yerel ayar / ICU altında Türkçe davranışı ölçülmedi.
+
+## 2026-12-11 — Faz 13: gözden geçirmeden iki düzeltme
+
+- **Kısa parça sızıntısı.** Alt dize sorgusu 3 harften kısa parçayı atıyordu;
+  `kahve mi`, `go webhook` gibi iki kelimelik yok-konu sorguları böylece tam
+  metinde 3 not aldı — §1'in reddettiği "bazı kelimeler" davranışı. Kümeye
+  üç sorgu eklendi (54 sorgu). Artık kısa parçası olan sorgu alt dize
+  dizinine hiç gitmiyor: tam metin 0. Hibritte bu üç sorgu Faz 13'ten önce
+  de (cc7f748, aynı küme) sonra da 3 not alıyor; toplam yok-konu 11 → 11.
+- **pg_trgm kurulamazsa.** Planda "depo açılır, arama söyler" yazıyordu ama
+  kod açılışı durduruyordu. Ölçüldü (17): `IF NOT EXISTS` kurulu eklentide
+  yetki sormuyor, yeni eklentide CREATE yetkisi istiyor — yani unaccent'i
+  başkası kurmuş bir şema-7 deposu dün açılıyordu, bu yapıyla açılmayacaktı.
+  Artık açılıyor; `SearchSubstring` `ErrSubstringOff` döndürüyor, recall
+  bunu günlüğe yazıp kelimelerle devam ediyor. PostgreSQL testi ve recall
+  testi, iki mutasyon yakalandı.
+- ADR-0045 §1 (kısmi isabetlerin sırası), §3 (başlık, kısa parça, pg_trgm
+  yolu), §7 ve `docs/api.md` buna göre düzeltildi; MCP başlığı "as a word of
+  its own" diyor.

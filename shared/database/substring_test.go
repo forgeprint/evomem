@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -62,21 +63,26 @@ func TestSearchSubstringFindsPartOfAWord(t *testing.T) {
 	}
 }
 
-// Under three characters there is no trigram to look up, so such a part is
-// left out rather than failing the whole search; a query of nothing else
-// finds nothing.
-func TestSearchSubstringLeavesOutShortParts(t *testing.T) {
+// Under three characters there is no trigram to look up. Leaving such a
+// part out would find notes that hold only the rest, so the query finds
+// nothing here; the word index still answers it.
+func TestSearchSubstringRefusesShortParts(t *testing.T) {
 	db := openTemp(t)
 	ctx := context.Background()
 
-	if err := db.Create(ctx, newNote("evomem", "CI hatası: dart format")); err != nil {
+	if err := db.CreateBatch(ctx, []*models.Note{
+		newNote("evomem", "CI hatası: dart format"),
+		newNote("evomem", "ofise kahve geldi"),
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if hits := substringHits(t, db, SearchQuery{Text: "CI hatas"}); len(hits) != 1 {
-		t.Errorf("a two-letter part sank the search: %d hits", len(hits))
+	for _, query := range []string{"CI hatas", "kahve mi", "ab"} {
+		if hits := substringHits(t, db, SearchQuery{Text: query}); len(hits) != 0 {
+			t.Errorf("%q found %d notes by its longer parts alone", query, len(hits))
+		}
 	}
-	if hits := substringHits(t, db, SearchQuery{Text: "CI ab"}); len(hits) != 0 {
-		t.Errorf("a query of short parts found %d notes", len(hits))
+	if hits := substringHits(t, db, SearchQuery{Text: "hatas"}); len(hits) != 1 {
+		t.Errorf("hatas: %d hits", len(hits))
 	}
 }
 
@@ -243,5 +249,28 @@ func TestSubstringSnippet(t *testing.T) {
 		if len([]rune(got)) > 2*substringSnippetRunes+len("[]……")+len("veritaban") {
 			t.Errorf("a snippet of %d runes", len([]rune(got)))
 		}
+	}
+}
+
+// A PostgreSQL role that may not create pg_trgm still opens its store; this
+// one search says it is off, and the rest works.
+func TestAStoreWithoutTrigramsOpens(t *testing.T) {
+	if !onPostgres() {
+		t.Skip("SQLite's trigram tokenizer is compiled in")
+	}
+	saved := postgresSubstringSchema
+	postgresSubstringSchema = []string{`CREATE EXTENSION IF NOT EXISTS evomem_no_such_extension`}
+	t.Cleanup(func() { postgresSubstringSchema = saved })
+
+	db := openTemp(t)
+	ctx := context.Background()
+	if err := db.Create(ctx, newNote("evomem", "veritabanı kilitlendi")); err != nil {
+		t.Fatal(err)
+	}
+	if hits, err := db.Search(ctx, SearchQuery{Text: "kilitlendi"}); err != nil || len(hits) != 1 {
+		t.Fatalf("search by words: %d hits, %v", len(hits), err)
+	}
+	if _, err := db.SearchSubstring(ctx, SearchQuery{Text: "kilitlen"}); !errors.Is(err, ErrSubstringOff) {
+		t.Fatalf("err %v, want ErrSubstringOff", err)
 	}
 }

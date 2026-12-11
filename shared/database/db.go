@@ -35,6 +35,10 @@ type DB struct {
 	// nothing in this process keeps recordings, which is every caller
 	// that only reads. See SetFiles.
 	files Files
+
+	// substringOff says why part-of-word search is unavailable, when it
+	// is: a PostgreSQL role that may not create pg_trgm. Nil otherwise.
+	substringOff error
 }
 
 // Files is where a note's recording is kept. shared/audio implements it; this

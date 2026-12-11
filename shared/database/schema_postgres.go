@@ -194,13 +194,21 @@ var postgresSearchSchema = []string{
 
 	`CREATE INDEX IF NOT EXISTS idx_notes_search
 		ON notes USING GIN (to_tsvector('evomem', content))`,
+}
 
-	// Part of a word (ADR-0045 §3). pg_trgm is trusted, as unaccent is:
-	// CREATE on the database is enough. The index is over the content as
-	// written, because a folding function would have to be IMMUTABLE and
-	// unaccent is not; ILIKE uses it. The operator class is qualified
-	// because the extension lives in public and the store's own schema
-	// may come first on the search_path.
+// postgresSubstringSchema builds the index for part of a word (ADR-0045 §3).
+//
+// pg_trgm is trusted, as unaccent is: CREATE on the database is enough. A
+// store whose role lacks it, and whose unaccent somebody else installed,
+// opened before schema 8; it still opens, with this one search off, rather
+// than an upgrade locking the user out of their notes. Checked on 17: IF NOT
+// EXISTS skips an installed extension without asking for the privilege.
+//
+// The index is over the content as written, because a folding function
+// would have to be IMMUTABLE and unaccent is not; ILIKE uses it. The
+// operator class is qualified because the extension lives in public and the
+// store's own schema may come first on the search_path.
+var postgresSubstringSchema = []string{
 	`CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public`,
 	`CREATE INDEX IF NOT EXISTS idx_notes_substring
 		ON notes USING GIN (content public.gin_trgm_ops)`,
