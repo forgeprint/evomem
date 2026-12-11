@@ -256,8 +256,9 @@ katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
       2026-12-11: 3 not, 24 sorgu, her tür kendi satırında; tablo ADR-0045
       §6'da. Sapma: "bir–iki harf uzak" yok-konu türü eklenmedi (yazım
       düzeltmesi çıktı). Bulgu: hibrit, kelime paylaşan 7 yok-konu
-      sorgusundan 6'sına toplam 8 not döndürüyor — kod değişmeden önce;
-      kabul ölçütünün bu satır için anlamı karar bekliyor.
+      sorgusundan 6'sına toplam 8 not döndürüyor — kod değişmeden önce.
+      Kullanıcı kararı: ölçüt "hiçbir madde not eklemez" oldu; sızıntı
+      ayrı iş (aşağıda, "Plan dışı: anlam tabanı").
       Özgün metin:
       `core/recall/testdata/recall.json`'a: yazım hatası, kelime parçası,
       tanımlayıcı / yol (`EVOMEM_TELEGRAM_SECRET` ← "telegram secret"), bir
@@ -295,7 +296,18 @@ katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
 - [ ] ADR-0045'e ölçüm tablosu (her madde için önce/sonra); `docs/mcp.md`,
       `docs/api.md`.
 
-Kabul: her madde için önce/sonra satırı var; yok-konu sorgularının hepsi her
-satırda 0 sonuç; yedek sonuç yanıtta söyleniyor; iki arka
+Kabul: her madde için önce/sonra satırı var; hiçbir madde yok-konu
+sorgularına not eklemiyor — tam metin satırı 0'da kalıyor, hibrit tabandaki
+8 notu aşmıyor (ADR-0045 §1; kullanıcı kararı 2026-12-11); yedek sonuç
+yanıtta söyleniyor; iki arka
 uç aynı sorguya aynı notları veriyor (`scripts/test-postgres.sh`);
 `scripts/ci.sh` çevrimdışı geçiyor; yeni bağımlılık yok (ADR-0002).
+
+## Plan dışı: anlam tabanı
+2026-12-11'de Faz 13'ün ölçümünden çıktı (ADR-0045 §6). Önce karar: bir
+düzeltme denenecek mi; denenirse taban mı, başka bir yol mu (ADR-0043).
+- [ ] Hibrit, bir notla kelime ya da alt dize paylaşan yok-konu sorgularına
+      not döndürüyor: 7 sorgunun 6'sına 8 not, benzerlik 0.255–0.406
+      ("kahve falı" → kahve makinesi notu). Taban 0.25'te; 0.30'a çıkmak
+      recall'u 0.696'dan 0.500'e düşürüyor (ADR-0043 §7). Ölçüm kümesi hazır:
+      `absent-shared-word` ve `absent-substring` satırları.

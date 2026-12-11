@@ -4654,3 +4654,12 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   yoksa taban ayrıca mı ele alınmalı — kullanıcıya soruldu.
 - Madde 2 ve 4 yalnızca modelsiz depoya yarıyor; bu, onları yapma kararını
   etkileyebilir.
+
+## 2026-12-11 — Faz 13'ün kabul ölçütü
+
+- Kullanıcı önerileni seçti: ölçüt "yok-konu sorguları her satırda 0" değil,
+  "hiçbir madde yok-konu sorgularına not eklemez". Tam metin satırı 0'da
+  kalır, hibrit tabandaki 8 notu aşamaz. ADR-0045 §1 değişti (tarihli not
+  içinde), §6'ya sızıntının bu kaydın işi olmadığı eklendi.
+- Hibrit sızıntısı `plan.md`'de ayrı iş: "Plan dışı: anlam tabanı". Önce
+  karar: düzeltme denenecek mi, nasıl.

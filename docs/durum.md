@@ -29,7 +29,7 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 10 Küme sync | karar bekliyor |
 | 11 Mobil ürünleşme | karar bekliyor |
 | 12 İşletme ve dağıtım | karar bekliyor |
-| 13 Uzun notlar, model olmadan geri çağırma | madde 0 (ölçüm) bitti; kabul ölçütü için bir karar bekliyor |
+| 13 Uzun notlar, model olmadan geri çağırma | madde 0 (ölçüm) bitti; sırada 1b, 2, 4 |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
 kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
@@ -134,9 +134,9 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   tam metin). Bulgular: model varken yeni türlerin hepsi bulunuyor
   (`kilitlen` hariç), yani madde 2 ve 4 yalnızca modelsiz depoya yarar;
   hibrit, kelime paylaşan yok-konu sorgularına 8 not döndürüyor (kod
-  değişmeden). **Karar bekliyor:** kabul ölçütündeki "yok-konu her satırda
-  0" hibrit için bugün zaten tutmuyor. Sonra `get_note` parçaları, ikinci
-  tur, trigram.
+  değişmeden). Kabul ölçütü buna göre değişti (kullanıcı kararı): hiçbir
+  madde yok-konu sorgularına not eklemez. Sıradaki kod: `get_note`
+  parçaları, ikinci tur, trigram.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
@@ -185,6 +185,9 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
   her şeye sahip. → ADR-0030
 - **Tam metinde gövdeleme yok**; `ı` → `i` artık iki tarafta da katlanıyor.
   Model varsa anlamla arama boşluğun çoğunu kapatıyor. → ADR-0003, ADR-0043
+- **Anlam tabanı, bir notla kelime paylaşan konusuz aramaya not
+  döndürebiliyor** (ölçüldü: 7 sorgunun 6'sına 8 not). Ayrı iş olarak
+  `plan.md`'de "Plan dışı: anlam tabanı". → ADR-0045 §6
 - **Anlam tabanı 0.25 bazı doğru notları da dışarıda bırakıyor** (ölçümde
   recall 0.96 yerine 0.70); karşılığında konusu olmayan bir arama boş
   dönüyor. Çeviriyle yazılmış tekrar bulunmuyor (0.77). Uzun notun yalnızca

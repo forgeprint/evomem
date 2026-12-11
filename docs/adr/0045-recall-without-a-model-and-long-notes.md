@@ -42,10 +42,13 @@ holding any of them.
 
 - **The answer says it is a fallback.** An agent must be able to tell "these
   notes hold some of your words" from "these notes match".
-- **A query about a topic no note covers must still return nothing.** The
-  fixture gains absent-topic queries that share one ordinary word with a note.
-  Without them the second pass would meet this condition vacuously. If the
-  second pass returns notes for them, it does not ship.
+- **No item adds a hit to a query about a topic no note covers.** The
+  fixture gains absent-topic queries that share one ordinary word with a
+  note; without them the second pass would meet this vacuously. The bar is
+  §6's baseline: full text stays at zero for every absent query, and the
+  hybrid returns no more notes than it did before. An item that adds one does
+  not ship. (Amended 2026-12-11, after §6 showed the hybrid already fails
+  "zero" on its own; the user chose this wording.)
 
 **Spelling correction is out of this phase.** SQLite can read a vocabulary
 from `fts5vocab`, but PostgreSQL has no equivalent, and ADR-0028 requires
@@ -144,7 +147,9 @@ What this says:
   for 6 of the 7 new absent queries, at similarities from 0.255 to 0.406.
   ADR-0043 §5 said the floor "makes an empty answer likelier. It does not
   promise one". This is that limit, measured. It was there before any of
-  phase 13's code.
+  phase 13's code, and it is not this record's to fix: it is the floor's,
+  and a higher floor costs recall (ADR-0043 §7: 0.696 at 0.25, 0.500 at
+  0.30). It is listed as its own item in `docs/plan.md`.
 - **Not added:** absent topics that are one or two letters from a real
   word. They were for the spelling correction, which §1 took out.
 
