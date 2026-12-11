@@ -98,7 +98,7 @@ func (s *Searcher) Search(ctx context.Context, q database.SearchQuery) ([]databa
 		return page(words, offset, limit), nil
 	}
 
-	near, err := s.byMeaning(ctx, q, depth)
+	near, sims, err := s.byMeaning(ctx, q, depth)
 	if err != nil {
 		// A query never fails because the model is down: the words
 		// are still there to search.
@@ -131,9 +131,10 @@ func (s *Searcher) Search(ctx context.Context, q database.SearchQuery) ([]databa
 			if err != nil {
 				return nil, err
 			}
-			hit = database.SearchHit{Note: n, Snippet: opening(n.Content)}
+			hit = database.SearchHit{Note: n, Snippet: opening(n.Content), MeaningOnly: true}
 		}
 		hit.Score = scores[id]
+		hit.Similarity = sims[id]
 		out = append(out, hit)
 	}
 	return out, nil
@@ -187,20 +188,20 @@ func (s *Searcher) byWords(ctx context.Context, q database.SearchQuery, depth in
 }
 
 // byMeaning ranks the notes in scope by cosine similarity to the query, best
-// first, at most depth of them.
-func (s *Searcher) byMeaning(ctx context.Context, q database.SearchQuery, depth int) ([]string, error) {
+// first, at most depth of them, with the similarity of each.
+func (s *Searcher) byMeaning(ctx context.Context, q database.SearchQuery, depth int) ([]string, map[string]float64, error) {
 	query, err := s.embedder.Query(ctx, q.Text)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	unit, ok := unitLength(query)
 	if !ok {
-		return nil, errors.New("the model answered a vector with no direction")
+		return nil, nil, errors.New("the model answered a vector with no direction")
 	}
 	vectors, err := s.store.Embeddings(ctx, s.embedder.Model(),
 		database.EmbeddingScope{ProjectID: q.ProjectID, SourceType: q.SourceType})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	type scored struct {
@@ -234,10 +235,12 @@ func (s *Searcher) byMeaning(ctx context.Context, q database.SearchQuery, depth 
 		ranked = ranked[:depth]
 	}
 	out := make([]string, len(ranked))
+	sims := make(map[string]float64, len(ranked))
 	for i, r := range ranked {
 		out[i] = r.id
+		sims[r.id] = r.sim
 	}
-	return out, nil
+	return out, sims, nil
 }
 
 // rrf scores every id that appears in any list by reciprocal rank fusion.

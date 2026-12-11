@@ -294,6 +294,12 @@ type noteView struct {
 	// held every one (ADR-0045 §1).
 	Partial bool `json:"partial,omitempty"`
 
+	// MeaningOnly says a search hit shares no words with the query and
+	// was found by meaning: a guess at the topic (ADR-0046). Similarity
+	// is its cosine similarity to the query.
+	MeaningOnly bool    `json:"meaning_only,omitempty"`
+	Similarity  float64 `json:"similarity,omitempty"`
+
 	// For get_note, when the note is longer than one piece: how long it
 	// is, where this piece starts, and where the next does. All three are
 	// in characters (runes), as offset and length are.
@@ -421,6 +427,8 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 		v := viewOf(h.Note)
 		v.Snippet = h.Snippet
 		v.Partial = h.Partial
+		v.MeaningOnly = h.MeaningOnly
+		v.Similarity = h.Similarity
 		views = append(views, v)
 	}
 
@@ -433,20 +441,30 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 	}
 
 	var b strings.Builder
-	partial := false
+	partial, meaningOnly := false, false
 	for _, v := range views {
 		partial = partial || v.Partial
+		meaningOnly = meaningOnly || v.MeaningOnly
 	}
-	if partial {
+	switch {
+	case partial:
 		fmt.Fprintf(&b, "No note holds every word of %q as a word of its own. %d note(s) found; those marked hold all but one.\n", args.Query, len(views))
-	} else {
+	case meaningOnly:
+		fmt.Fprintf(&b, "%d note(s) found for %q.\n", len(views), args.Query)
+	default:
 		fmt.Fprintf(&b, "%d note(s) matching %q.\n", len(views), args.Query)
+	}
+	if meaningOnly {
+		b.WriteString("Those marked share no words with the query and were found by meaning alone: each may not be about it.\n")
 	}
 	for _, v := range views {
 		fmt.Fprintf(&b, "\n%s  %s  %s  %s\n  %s\n",
 			v.ID, v.ProjectID, v.SourceType, v.CreatedAt, v.Snippet)
 		if v.Partial {
 			b.WriteString("  (holds all but one of the words)\n")
+		}
+		if v.MeaningOnly {
+			fmt.Fprintf(&b, "  (by meaning alone, similarity %.2f)\n", v.Similarity)
 		}
 		if v.Tainted {
 			b.WriteString(taintWarning(v.Origin))

@@ -439,6 +439,12 @@ did; the closest came to 0.245. That is 25 notes. In a larger store the
 closest unrelated note comes closer, so some of those searches will return a
 note or two, and an empty answer is likelier than before but not promised.
 
+A hit found by meaning alone, sharing no word with the query, carries
+`"meaning_only": true`; every hit found by meaning carries its
+`"similarity"`. Absent topics that share a word with a note do come back,
+and the mark is how a reader tells them apart: no floor does
+([ADR-0046](adr/0046-a-hit-found-by-meaning-alone-is-marked.md)).
+
 The request is `POST {url}/v1/embeddings` with `model` and `input`, and
 nothing else, because OpenAI's schema refuses a field it does not know.
 

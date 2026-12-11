@@ -4724,3 +4724,30 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 - ADR-0045 §1 (kısmi isabetlerin sırası), §3 (başlık, kısa parça, pg_trgm
   yolu), §7 ve `docs/api.md` buna göre düzeltildi; MCP başlığı "as a word of
   its own" diyor.
+
+## 2026-12-11 — PR #32 ve anlam tabanı (ADR-0046)
+
+- Kullanıcı "sen seç, devam et" dedi: `recall-without-model` push edildi,
+  PR #32 açıldı (birleştirilmedi).
+- **Anlam tabanı.** Her sorgunun her nota benzerliği gerçek modelle döküldü
+  (54 sorgu × 28 not), kurallar çevrimdışı puanlandı: sabit eşik 0.28/0.30,
+  sorgunun benzerlik dağılımında z-skoru 2.0–3.5, medyandan uzaklık
+  0.10–0.15. Hiçbiri ayırmıyor: `kahve falı` 0.406 / z 3.67, doğru isabet
+  `shopping list` 0.261 / z 3.41. En iyi denge (z 2.5) 11 sızıntının 4'ünü
+  kesmek için recall'dan 0.11 kaybettiriyor; sunucu deposu 11 not olduğu için
+  göreli kurallar zaten taşınmaz. Taban 0.25'te kaldı (ADR-0043'te
+  kullanıcının seçtiği sayı).
+- **Karar: etiket.** `SearchHit.meaning_only` + `similarity`; `search_notes`
+  böyle bir cevaba "matching" demiyor, her isabete benzerliği yazıyor.
+  Gerçek yoldan ölçüldü: recall her satırda aynı, konusuz 11 isabetin 11'i
+  işaretli. Ölçüm raporu artık "N hits, M by meaning alone" diyor.
+- Dört mutasyon; benzerliği silen mutasyon derleme hatasıyla düştü, sıfıra
+  çeken mutasyonu test yakaladı.
+- Dal `meaning-only-hits`, #32'nin üstünde; PR #33 tabanı
+  `recall-without-model`.
+
+### Açık
+
+- Sızıntı giderilmedi, yalnızca işaretlendi. Bir yeniden sıralayıcı (ikinci
+  model) kendi kararı olur.
+- Faz 9'un kalanı ve Faz 10–12 kullanıcı kararıyla başlıyor.

@@ -47,6 +47,16 @@ type SearchHit struct {
 	// has to be told, because "these notes match" and "these notes hold
 	// most of what you asked" are different answers.
 	Partial bool `json:"partial,omitempty"`
+
+	// MeaningOnly says the note was found by meaning and holds none of the
+	// query as words or parts of words. The model can place a topic no
+	// note covers next to the nearest note, so this is a guess at the
+	// topic, not a match (ADR-0046). Set by core/recall.
+	MeaningOnly bool `json:"meaning_only,omitempty"`
+
+	// Similarity is the cosine similarity of the note to the query, for a
+	// note found by meaning; zero otherwise.
+	Similarity float64 `json:"similarity,omitempty"`
 }
 
 // How a snippet marks the matched terms. Square brackets rather than HTML,

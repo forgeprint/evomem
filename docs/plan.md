@@ -318,8 +318,14 @@ uç aynı sorguya aynı notları veriyor (`scripts/test-postgres.sh`);
 ## Plan dışı: anlam tabanı
 2026-12-11'de Faz 13'ün ölçümünden çıktı (ADR-0045 §6). Önce karar: bir
 düzeltme denenecek mi; denenirse taban mı, başka bir yol mu (ADR-0043).
-- [ ] Hibrit, bir notla kelime ya da alt dize paylaşan yok-konu sorgularına
+- [x] 2026-12-11, ADR-0046: **etiketlendi, giderilmedi.** Hiçbir eşik
+      ayırmıyor (0.28/0.30, z-skoru, medyandan uzaklık ölçüldü; konusuz
+      sorgular doğru isabetlerin aralığında). Taban 0.25'te kaldı; yalnız
+      anlamla bulunan isabet `meaning_only` + `similarity` taşıyor,
+      `search_notes` "matching" demiyor. 11 sızıntının 11'i işaretli, recall
+      değişmedi. Özgün madde:
+- [ ] ~~Hibrit, bir notla kelime ya da alt dize paylaşan yok-konu sorgularına
       not döndürüyor: 7 sorgunun 6'sına 8 not, benzerlik 0.255–0.406
       ("kahve falı" → kahve makinesi notu). Taban 0.25'te; 0.30'a çıkmak
       recall'u 0.696'dan 0.500'e düşürüyor (ADR-0043 §7). Ölçüm kümesi hazır:
-      `absent-shared-word` ve `absent-substring` satırları.
+      `absent-shared-word` ve `absent-substring` satırları.~~~~
