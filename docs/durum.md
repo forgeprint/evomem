@@ -4,11 +4,14 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-06 · Sürüm: **v0.1.1 yayında**
-CI: `main` yeşil (975027f, 2026-12-04). Çalışma dalı `instruction-layer`,
-PR #25 açık. Faz 6–12'nin planı ve Faz 6'nın kod işleri aynı dalda commit'li,
-**push edilmedi**. Yerelde `./scripts/ci.sh` ve Flutter denetimleri yeşil
-(2026-12-06).
+Son güncelleme: 2026-12-08 · Sürüm: **v0.1.1 yayında**
+`main`'de Faz 6 var (PR #25, 1232a2e). **Faz 7, 8 ve 9 PR #31'de**, taban
+`main`, faz başına bir commit. #26 ve #27 kendi taban dallarına
+(`instruction-layer`, `mcp-over-http`) birleşmişti, `main`'e değil;
+2026-12-08'de `markdown-io` dalı `main`'in üstüne yeniden kuruldu ve #31
+`main`'e yönlendirildi. Yerelde `./scripts/ci.sh` yeşil. Yerel Flutter SDK,
+`main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor) çözemiyor;
+mobil kontrolleri GitHub CI koşuyor.
 
 ---
 
@@ -22,8 +25,8 @@ PR #25 açık. Faz 6–12'nin planı ve Faz 6'nın kod işleri aynı dalda commi
 | 4 Telegram + Jira + HTTP girişi | tamam — gerçek bot / gerçek Jira ile denenmedi |
 | 5 Sync + arşivleme | tamam |
 | 6 Temizlik ve gerçeklik | kod işleri tamam; üç [SEN] maddesi açık |
-| 7 MCP erişimi | karar bekliyor |
-| 8 Geri çağırma kalitesi | karar bekliyor |
+| 7 MCP erişimi | kod işleri tamam (ADR-0041, ADR-0042); gerçek istemciyle deneme [SEN] |
+| 8 Geri çağırma kalitesi | kod tamam (ADR-0043, ADR-0003 değişikliği); gerçek modelle ölçüm bekliyor |
 | 9 Kaynaklar | karar bekliyor |
 | 10 Küme sync | karar bekliyor |
 | 11 Mobil ürünleşme | karar bekliyor |
@@ -43,9 +46,9 @@ shared/models      Note, açık uçlu source_type, metadata uzatma noktası,
 shared/audio       nota ait kayıtların dosya deposu
 shared/database    SQLite (tek yazıcılı iki havuz, FTS5) ve PostgreSQL arka uçları,
                    delta izleme, tombstone, öneriler, kümeler, arşivleme
-core/mcp           stdio JSON-RPC; araçlar okur, önerir, gruplar
-core/api           HTTP girişi, not/küme/token/bağlantı uçları, sync uçları,
-                   Telegram ve Jira webhook'ları
+core/mcp           JSON-RPC, stdio ve HTTP; araçlar okur, önerir, gruplar
+core/api           HTTP girişi, not/küme/token/bağlantı/öneri uçları, sync uçları,
+                   `/mcp`, Telegram ve Jira webhook'ları
 core/connect       çekme bağlayıcıları (Jira), mühürlü kimlik bilgileri
 core/organize      kümesiz notları bir modele gruplatır (OpenAI-uyumlu ya da Claude)
 core/sync          Remote arayüzü, worker, PostgreSQL transportu
@@ -107,9 +110,9 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 3. **Gerçek bot / gerçek Jira ile dene.** Adımlar `docs/api.md`'de.
 4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
-5. **PR #25'i oku ve birleştir** — ajan talimat katmanının hizalanması.
-   Faz 6–12 planı ve Faz 6'nın kod işleri aynı dalda commit'li ama push
-   edilmedi: push edilirse PR #25'e girer.
+5. **PR #31'i oku ve birleştir** — Faz 7–9 (MCP HTTP, anlamla arama,
+   Markdown). `instruction-layer`, `mcp-over-http`, `recall-quality`
+   dalları artık gereksiz; silmek senin kararın.
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
 7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
@@ -120,15 +123,25 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
 
 - **Faz 6'nın kod işleri bitti** (`ilerleme.md`, 2026-12-06 ikinci bölüm).
-  Kalan üç madde senin: PR #25, ADR-0017 notu, gerçek Telegram/Jira/uzak
+  Kalan iki madde senin: ADR-0017 notu, gerçek Telegram/Jira/uzak
   PostgreSQL denemesi.
-- **Sıradaki kod işi Faz 7, ve bir kararla başlıyor.**
-- **Faz 7–12'nin her biri bir kararla başlıyor**; karar verilmeden ve ADR'si
-  yazılmadan kod yazılmaz. Açık kararlar:
-  - Faz 7: uzak MCP'nin kimliği (cihaz token'ı mı OAuth mı) ve TLS
-    (ADR-0030, ADR-0010)
-  - Faz 8: gömmenin kaynağı ve saklandığı yer (ADR-0002, ADR-0001, ADR-0028)
-  - Faz 9: hangi kaynak önce
+- **Faz 7'nin kod işleri bitti** (`ilerleme.md`, 2026-12-06 son iki bölüm):
+  `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
+  (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
+  http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
+- **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
+  0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
+  0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
+  büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Denenmedi: compose'daki `server`'ın `embedder`'a ağ
+  üzerinden ulaşması (ölçüm geçici, loopback'e açılmış bir konteynerle
+  yapıldı).
+- **Faz 9 başladı: Markdown içe/dışa aktarım bitti** (PR #31'in üçüncü
+  commit'i). `evomem import` /
+  `evomem export`, ADR-0044. Faz 9'da kalan: Apple Notes (Shortcuts),
+  ikinci çekme bağlayıcısı, toplu onayın yeniden ölçümü — her biri sırası
+  gelince ayrı karar.
+- **Faz 10–12'nin her biri bir kararla başlıyor**; karar verilmeden ve
+  ADR'si yazılmadan kod yazılmaz. Açık kararlar:
   - Faz 10: kümelerin sunucu → istemci yolu (ADR-0012, ADR-0024, ADR-0034)
   - Faz 11: mağaza dağıtımı isteniyor mu
   - Faz 12: CI'a `-race` / staticcheck (ADR-0001, ADR-0002); imajın yeri
@@ -136,9 +149,9 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   tiyatro mu, kullanımla anlaşılacak" koşuluna bağladı. 2026-10-10'da ölçüldü:
   depoda 10 not, `tainted` olan 0. Faz 9'da yeniden ölçülecek.
 
-**Doğrulanmadı:** claude.ai bağlayıcı şartları (herkese açık HTTPS, Streamable
-HTTP, araç ek açıklamaları) arama özetinden okundu, resmi sayfa açılmadı. Faz
-7'de koddan önce doğrulanacak.
+Küçük, ayrı: **`evomem serve` adresini dinlemeden önce yazıyor**; `-addr
+127.0.0.1:0` ile "serving on 127.0.0.1:0" der. Testler bunu boş bir portu
+önceden seçerek aşıyor.
 
 **Hiç denenmedi:** gerçek bir Telegram botu, gerçek bir Jira instance'ı, uzak
 bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
@@ -162,17 +175,32 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
 - **Giriş yok, cihaz başına token var; token'ın süresi dolmuyor**, iptal
   ediliyor. Yalnızca HTTP'yi korur — veritabanı dosyası ya da DSN elinde olan
   her şeye sahip. → ADR-0030
-- **Türkçe aramada `ı` → `i` SQLite'ta katlanmıyor**, PostgreSQL'de katlanıyor.
-  Gövdeleme yok. → ADR-0003
+- **Tam metinde gövdeleme yok**; `ı` → `i` artık iki tarafta da katlanıyor.
+  Model varsa anlamla arama boşluğun çoğunu kapatıyor. → ADR-0003, ADR-0043
+- **Anlam tabanı 0.25 bazı doğru notları da dışarıda bırakıyor** (ölçümde
+  recall 0.96 yerine 0.70); karşılığında konusu olmayan bir arama boş
+  dönüyor. Çeviriyle yazılmış tekrar bulunmuyor (0.77). Uzun notun yalnızca
+  başı anlamla aranıyor: Ollama girdiyi 2048 token'da kesiyor (ölçüldü;
+  `num_ctx` 8192 verilince de), Türkçede ~8.400 karakter. → ADR-0043
 - **Jira imzasında replay penceresi yok.** → ADR-0010
+- **İçe aktarılmış yabancı bir Markdown dosyası sonradan düzenlenirse yeniden
+  içe aktarımda yeni not olur** (id'si yok, içerik artık eşleşmiyor);
+  `evomem duplicates` ikisini listeler. Vault özellikleri (`tags`) aranmıyor.
+  Silinen notun dosyası, tombstone'u arşivlenene kadar atlanıyor; sonra eski
+  export onu geri getirir. Gerçek Obsidian ile denenmedi. → ADR-0044
 - **Yeni bir adaptör `MarkTainted` çağırmayı unutursa** özellik sessizce
   kaybolur; gözden geçirme maddesi. → ADR-0009
 - **Arşivleme senkronize edilmemiş notu silmiyor.** → ADR-0012
 - **Flutter testleri `databaseFactoryFfiNoIsolate` kullanmak zorunda.** Yeni
   bir test dosyası `test/sqflite_test_setup.dart`'ı kullanmalı.
 - **`evomem mcp -quiet` yalnızca stderr'i susturur.**
-- **MCP sunucusu sürecin context'ini saklıyor**; tek bir sorgu iptal
-  edilemiyor. HTTP taşıması (Faz 7) bunu değiştirmek zorunda. → ADR-0040
+- **stdio'da bir sorgu iptal edilemiyor**; `notifications/cancelled`
+  yok sayılıyor. HTTP'de istemcinin kapatması sorguyu iptal ediyor.
+  → ADR-0040, ADR-0041
+- **`/mcp` dizine listelenemez**: OAuth yok, cihaz token'ı statik başlık.
+  claude.ai'ya bağlamak için herkese açık HTTPS (443) tünel şart. → ADR-0041
+- **Sunucunun yazma zaman aşımı 15 sn**; `/mcp`'deki bir araç çağrısı da buna
+  tabi (claude.ai 240 sn bekliyor). Kişisel depoda sorun görülmedi.
 - **Saklanan ses kopyasını hiçbir şey budamıyor.** → ADR-0038
 - **`main` korumalı**: zorunlu check `go`/`flutter`/`crosscheck`/`dco`, strict,
   doğrusal geçmiş, onay şartı yok, `enforce_admins: false`. Bot commit'leri

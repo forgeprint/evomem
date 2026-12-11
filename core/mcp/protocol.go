@@ -158,7 +158,12 @@ func (s *Server) handleLine(line []byte) any {
 		return nil
 	}
 
-	result, era, rpcErr := s.dispatch(req)
+	// Over stdio an initialize is remembered for the life of the process:
+	// the one piece of connection state the legacy era is entitled to.
+	if req.Method == "initialize" {
+		s.legacy = true
+	}
+	result, era, rpcErr := s.dispatch(&call{ctx: s.ctx, legacy: s.legacy}, req)
 	if rpcErr != nil {
 		return errorResponse(req.ID, rpcErr)
 	}

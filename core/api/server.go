@@ -132,6 +132,26 @@ type Config struct {
 	// recordings only on the condition that deleting a note can reach
 	// them.
 	Recordings Recordings
+
+	// MCP answers /mcp: the Model Context Protocol over Streamable HTTP,
+	// for agents that cannot start `evomem mcp` on this machine
+	// (ADR-0041). Nil means it is not served. Behind the same token as
+	// every other route, and behind an Origin check before that.
+	MCP http.Handler
+
+	// Search answers GET /notes?q=. Nil means the store's own full-text
+	// search; recall.Searcher adds ranking by meaning (ADR-0043).
+	Search Searcher
+
+	// OnWrite is called after a request that can change the store
+	// answered with a success: something may need embedding. It is
+	// called on the request's goroutine and must not block.
+	OnWrite func()
+}
+
+// Searcher answers a search. The store is one.
+type Searcher interface {
+	Search(ctx context.Context, q database.SearchQuery) ([]database.SearchHit, error)
 }
 
 // Server is the HTTP entrypoint.
@@ -139,8 +159,10 @@ type Server struct {
 	http        *http.Server
 	store       Store
 	reader      Reader
+	search      Searcher
 	syncer      Syncer
 	connections Connections
+	proposals   Proposals
 	recordings  Recordings
 	puller      PullFunc
 	organizer   OrganizeFunc
@@ -172,12 +194,19 @@ func New(store Store, cfg Config) (*Server, error) {
 	// interfaces is what keeps each half honest about what it touches.
 	if reader, ok := store.(Reader); ok {
 		s.reader = reader
+		s.search = reader
+	}
+	if cfg.Search != nil {
+		s.search = cfg.Search
 	}
 	if syncer, ok := store.(Syncer); ok {
 		s.syncer = syncer
 	}
 	if connections, ok := store.(Connections); ok {
 		s.connections = connections
+	}
+	if proposals, ok := store.(Proposals); ok {
+		s.proposals = proposals
 	}
 	if tokens, ok := store.(Tokens); ok {
 		s.tokens = tokens
@@ -210,6 +239,26 @@ func New(store Store, cfg Config) (*Server, error) {
 		// The first irreversible thing this token can do (ADR-0020).
 		mux.Handle("DELETE /notes/{id}", s.authenticated(http.HandlerFunc(s.handleDelete)))
 		s.routes = append(s.routes, "DELETE /notes/{id}")
+
+		// The review queue (ADR-0042): what agents proposed, and the
+		// decision. No MCP tool reaches these; a token does.
+		if s.proposals != nil {
+			mux.Handle("GET /proposals", s.authenticated(http.HandlerFunc(s.handleListProposals)))
+			mux.Handle("POST /proposals/{id}/accept", s.authenticated(http.HandlerFunc(s.handleAcceptProposal)))
+			mux.Handle("POST /proposals/{id}/reject", s.authenticated(http.HandlerFunc(s.handleRejectProposal)))
+			s.routes = append(s.routes,
+				"GET /proposals", "POST /proposals/{id}/accept", "POST /proposals/{id}/reject")
+		}
+
+		// MCP for agents elsewhere (ADR-0041). GET and DELETE reach the
+		// handler too, so the 405 is the transport's own answer.
+		if cfg.MCP != nil {
+			h := knownOrigin(corsOrigins(cfg.CORSOrigins), s.authenticated(cfg.MCP))
+			for _, route := range []string{"POST /mcp", "GET /mcp", "DELETE /mcp"} {
+				mux.Handle(route, h)
+				s.routes = append(s.routes, route)
+			}
+		}
 
 		// The read side (ADR-0024). Only when the store can answer: every
 		// caller passes a *database.DB, and a store that cannot read is a
@@ -324,7 +373,7 @@ func New(store Store, cfg Config) (*Server, error) {
 	// Outermost, so a request that never reaches a route — a 404, a
 	// refused token — is recorded too. Those are the ones somebody asks
 	// about afterwards.
-	handler := logRequests(cfg.AccessLog, withCORS(mux, corsOrigins(cfg.CORSOrigins)))
+	handler := logRequests(cfg.AccessLog, withCORS(announceWrites(cfg.OnWrite, mux), corsOrigins(cfg.CORSOrigins)))
 
 	s.http = &http.Server{
 		Addr:              cfg.Addr,
@@ -389,8 +438,19 @@ func (s *Server) authenticated(next http.Handler) http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		next.ServeHTTP(w, withWho(r, who))
+		r = withWho(r, who)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), authorisedAsKey{}, who)))
 	}))
+}
+
+type authorisedAsKey struct{}
+
+// authorisedAs is the name the request's token was let in as: the device
+// token's, or `environment`. A handler that records who did something reads
+// it here rather than from the access log, which may be off.
+func authorisedAs(r *http.Request) string {
+	who, _ := r.Context().Value(authorisedAsKey{}).(string)
+	return who
 }
 
 // authorized checks the bearer token in constant time.

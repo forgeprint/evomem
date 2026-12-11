@@ -136,10 +136,18 @@ func (d *DB) Search(ctx context.Context, q SearchQuery) ([]SearchHit, error) {
 // That is the right way round: the alternative is a search box that throws
 // errors at apostrophes. It is also what makes the two builders below safe,
 // since a term here cannot carry syntax into either language.
+//
+// ı is folded to i, as the SQLite index is (ADR-0003's amendment of
+// 2026-12-06). PostgreSQL's unaccent folds it on its own, so folding it here
+// as well changes nothing there.
 func searchTerms(text string) []string {
-	return strings.FieldsFunc(text, func(r rune) bool {
+	terms := strings.FieldsFunc(text, func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 	})
+	for i, term := range terms {
+		terms[i] = strings.ReplaceAll(term, "ı", "i")
+	}
+	return terms
 }
 
 // sqliteSearch builds the FTS5 query (ADR-0005).

@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -268,34 +269,56 @@ func TestSearchFoldsDiacritics(t *testing.T) {
 // search finds it. That is the better answer for Turkish and it costs
 // nothing, so it is kept rather than crippled to match; ADR-0028 records
 // the difference.
-func TestSearchFoldsDotlessIOnlyOnPostgres(t *testing.T) {
+func TestSearchFoldsDotlessIOnBothBackends(t *testing.T) {
 	db := openTemp(t)
 	ctx := context.Background()
 
+	n := newNote("evomem", "veritabanı kilitlendi")
+	if err := db.Create(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, query := range []string{"veritabanı", "veritabani", "VERITABANI", "veritaban"} {
+		hits, err := db.Search(ctx, SearchQuery{Text: query, Prefix: query == "veritaban"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hits) != 1 {
+			t.Errorf("%q found %d hits, want 1", query, len(hits))
+			continue
+		}
+		// The snippet is the note as written, with the match marked.
+		if !strings.Contains(hits[0].Snippet, SnippetOpen+"veritabanı"+SnippetClose) {
+			t.Errorf("%q: snippet %q does not mark the word as written", query, hits[0].Snippet)
+		}
+	}
+
+	// An edit is folded too, and the old words are gone from the index.
+	n.Content = "sığınak hazır"
+	if err := db.Update(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+	if hits, _ := db.Search(ctx, SearchQuery{Text: "siginak"}); len(hits) != 1 {
+		t.Errorf("the edited note is not found folded: %d hits", len(hits))
+	}
+	if hits, _ := db.Search(ctx, SearchQuery{Text: "veritabani"}); len(hits) != 0 {
+		t.Errorf("the old content is still in the index: %d hits", len(hits))
+	}
+}
+
+// Rebuilding the index from the table has to fold the same way the triggers
+// do, or the first repair would quietly undo the fold.
+func TestRebuildingTheIndexKeepsTheFold(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
 	if err := db.Create(ctx, newNote("evomem", "veritabanı kilitlendi")); err != nil {
 		t.Fatal(err)
 	}
-
-	hits, err := db.Search(ctx, SearchQuery{Text: "veritabanı"})
-	if err != nil {
+	if err := db.RebuildIndex(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(hits) != 1 {
-		t.Errorf("the word as written found %d hits, want 1", len(hits))
-	}
-
-	hits, err = db.Search(ctx, SearchQuery{Text: "veritabani"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if onPostgres() {
-		if len(hits) != 1 {
-			t.Errorf("i did not match ı; unaccent folds it, so the configuration has changed")
-		}
-		return
-	}
-	if len(hits) != 0 {
-		t.Errorf("i matched ı, which unicode61 does not do; the fold has changed")
+	if hits, _ := db.Search(ctx, SearchQuery{Text: "veritabani"}); len(hits) != 1 {
+		t.Fatalf("after a rebuild, %d hits", len(hits))
 	}
 }
 
@@ -452,4 +475,56 @@ func TestTheTwoQueryLanguages(t *testing.T) {
 		t.Errorf("prefix marks the wrong thing: %q", prefixArgs[1])
 	}
 	_ = withPrefix
+}
+
+// A store from before the fold has an index of the content as written and
+// triggers that keep it that way. Opening it with this build replaces both.
+func TestAnOlderStoreIsReindexedFolded(t *testing.T) {
+	if onPostgres() {
+		t.Skip("PostgreSQL's configuration has always folded ı")
+	}
+	path := filepath.Join(t.TempDir(), "evomem.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := db.Create(ctx, newNote("evomem", "veritabanı kilitlendi")); err != nil {
+		t.Fatal(err)
+	}
+	// Put it back the way schema 6 left it.
+	for _, statement := range []string{
+		`DROP TRIGGER notes_fts_insert`,
+		`DROP TRIGGER notes_fts_delete`,
+		`DROP TRIGGER notes_fts_update`,
+		`CREATE TRIGGER notes_fts_insert AFTER INSERT ON notes BEGIN
+			INSERT INTO notes_fts(rowid, content) VALUES (new.rowid, new.content);
+		END`,
+		`INSERT INTO notes_fts(notes_fts) VALUES('rebuild')`,
+		`UPDATE meta SET value = '6' WHERE key = 'schema_version'`,
+	} {
+		if _, err := db.write.ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hits, _ := db.Search(ctx, SearchQuery{Text: "veritabani"}); len(hits) != 0 {
+		t.Fatal("the setup did not unfold the index")
+	}
+	db.Close()
+
+	db, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if hits, _ := db.Search(ctx, SearchQuery{Text: "veritabani"}); len(hits) != 1 {
+		t.Fatalf("after the upgrade, %d hits", len(hits))
+	}
+	// And the triggers are the folding ones: a new note is folded too.
+	if err := db.Create(ctx, newNote("evomem", "sığınak")); err != nil {
+		t.Fatal(err)
+	}
+	if hits, _ := db.Search(ctx, SearchQuery{Text: "siginak"}); len(hits) != 1 {
+		t.Fatalf("a note written after the upgrade is not folded")
+	}
 }

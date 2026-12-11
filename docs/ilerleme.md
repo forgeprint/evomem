@@ -4235,3 +4235,340 @@ Kullanıcı onayladı ("Evet, Faz 6"). Faz 6'nın yedi kod/belge maddesi yapıld
 
 - [SEN] PR #25; ADR-0017 satır 58 notu; gerçek Telegram/Jira/uzak PostgreSQL.
 - Bu iş ile planın PR #25'e mi ayrı bir PR'a mı gideceği.
+
+## 2026-12-06 — Faz 7: MCP HTTP'de (ADR-0041)
+
+Dal `mcp-over-http`, `instruction-layer`'ın üstünde (PR #25 birleşmeden;
+kullanıcının seçimi). Commit edilmedi.
+
+### Karar (kullanıcı, dört soru)
+
+Cihaz token'ı statik `Authorization: Bearer` olarak (OAuth değil);
+`evomem serve` içinde `/mcp` (ayrı dinleyici değil); iki protokol sürümü
+oturumsuz; yeni dal. Hepsi ADR-0041'de, maliyetleriyle. ADR-0007, 0010,
+0030 ve 0040 "amended by" ile işaretlendi.
+
+**Belirleyen bulgu:** claude.ai'nin kişisel bağlayıcıları OAuth dışında
+statik başlık da kabul ediyor (bütün planlarda). Yani ADR-0030'un token'ı
+yetiyor ve elle yetkilendirme sunucusu yazmak (ADR-0002) gerekmiyor.
+
+### Doğrulanan dış belgeler (2026-12-06, alt ajanlar okudu)
+
+- MCP 2026-07-28 Streamable HTTP, yetkilendirme, araçlar, iptal; 2025-11-25
+  taşıma sayfası. Normatif cümleler ADR-0041'de, sayfa adresleriyle.
+- claude.com/docs/connectors (building, authentication, testing,
+  review-criteria), destek makalesi, code.claude.com/docs/en/mcp.
+- **Bulunamayan:** claude.ai'nin HTTP'de hangi protokol sürümünü konuştuğu;
+  sıradan bir JSON-RPC hatasının HTTP durum kodu (200 seçildi, ADR'de
+  yazılı). `code.claude.com/docs/en/mcp` sayfasının son ~%25'i okunmadı.
+
+### Ne yapıldı (her biri önce kırmızı test)
+
+- **Araç ek açıklamaları** — on aracın dördü de açıkça söylüyor; okuyan
+  altısı read-only + idempotent, `update_cluster`/`delete_cluster`
+  destructive + idempotent, `propose_note`/`create_cluster` ikisi de değil;
+  hiçbiri open world değil.
+- **Context istek başına.** `core/mcp`'de `call` yapısı (ctx, legacy,
+  client) `dispatch`'ten araçlara iniyor. `s.client` sunucuda duruyordu —
+  iki eşzamanlı HTTP isteği birbirinin `proposed_by`'ını ezerdi; şimdi
+  istekte. stdio'nun tek durumu (`initialize` görüldü) stdio'da kaldı.
+  Kümelerde `c` zaten küme değişkeniydi; parametre `rc` oldu.
+- **`core/mcp/http.go`**: POST dışı 405 (`Allow: POST`); tek mesaj (batch,
+  bozuk JSON, JSON-RPC olmayan → 400); era başlıktan ya da `initialize`'dan;
+  modern istekte `Mcp-Method`, `Mcp-Name` (base64 sarmalı çözülerek) ve
+  `_meta` sürümü başlıkla uyuşmalı, yoksa 400/-32020; sürüm yok ya da
+  bilinmiyor 400/-32022; bildirim 202; bilinmeyen metot 404/-32601;
+  oturum kimliği hiç üretilmiyor.
+- **`core/api`**: `Config.MCP`; `POST|GET|DELETE /mcp`, token bloğunun
+  içinde, `knownOrigin(authenticated(...))` — `Origin` varsa listede
+  olmalı, yoksa 403, token'a bakılmadan.
+- **`evomem serve`** `mcp.New(ctx, db, version)` bağlıyor. Gerçek alt süreç
+  testi artık `/mcp`'ye `server/discover` da gönderiyor.
+
+### Doğrulama
+
+- `./scripts/ci.sh` çıkış 0 (gofmt, vet, test, beş hedef, gitleaks).
+- **Derlenmiş ikiliyle, `curl` ile:** cihaz token'ı (`claude-test`) ile
+  `tools/list` 10 araç ve ek açıklamaları; `search_notes` notu buldu;
+  `propose_note` kuyruğa girdi ve `evomem review` onu `by curl-e2e 1` diye
+  gösterdi; eski sürüm `initialize` 200, `Mcp-Session-Id` yok, başlıklı
+  `tools/list` 200; token yok 401, yabancı `Origin` 403, GET 405, sürümsüz
+  400. Erişim logunda her satır `as=claude-test`. SIGTERM'de durdu.
+- **Gerçek bir MCP istemcisiyle denenmedi.** Claude Code'a eklemek
+  kullanıcının yapılandırmasını değiştirir; claude.ai tünel ister.
+
+### Bulunan, dokunulmayan
+
+- `evomem serve` adresini dinlemeden önce yazıyor: `:0` ile "serving on
+  …:0". Test önceden boş port seçiyor.
+- Sunucu `WriteTimeout` 15 sn; uzun bir araç çağrısı kesilir.
+
+### Açık
+
+- ~~**Öneri kuyruğu HTTP'de**~~ (aşağıdaki bölümde kapandı) (Faz 7'nin kalanı) bir karar: ADR-0013 kabulü
+  terminaldeki insana bağlıyor. HTTP'ye açmak, aynı token'ı tutan her şeyin
+  (bir ajanın kabuğu dahil) kabul edebilmesi demek.
+- Gerçek istemci denemesi [SEN].
+
+## 2026-12-06 — Öneriler panelden de karara bağlanıyor (ADR-0042)
+
+Kullanıcı "Evet, aç" dedi: Faz 7'nin kalan iki kutusu.
+
+### Karar
+
+ADR-0042, ADR-0013'ü değiştirir: `GET /proposals` (varsayılan bekleyenler,
+`?status=`, `?project=`, `?limit=`), `POST /proposals/{id}/accept` (200 +
+not) ve `/reject` (204). Zaten karara bağlanmış 409, yok 404, bozuk id 400.
+Hiçbir MCP aracı karar vermez. Kabul eden token'ın adı notun metadata'sında
+`accepted_by` (`EVOMEM_API_TOKEN` için `environment`, terminal için
+`terminal`). Bedeli kayıtta: bir token hem önerip hem kabul edebilir;
+`accepted_by` bir token'ı adlandırır, insanı değil; ret kime ait yazılmaz.
+
+### Yapılan
+
+- **`shared/database`**: `ErrProposalDecided`; `AcceptProposal(ctx, id, by)`.
+  Önce koşullu `UPDATE ... WHERE status = pending` ile sahiplenme
+  (`RowsAffected == 0` → 409), sonra not; not yazılamazsa sahiplenme geri
+  bırakılıyor (`context.WithoutCancel`). İki eşzamanlı kabul tek not.
+  `RejectProposal` aynı sahiplenmeyi kullanıyor.
+  Eşzamanlılık testi koruma kaldırılınca da geçiyordu (pencere dar); bu
+  yüzden deterministik `TestAClaimLandsOnlyOnAPendingProposal` eklendi,
+  mutasyonla kırmızı görüldü.
+- **`core/api/proposals.go`**: üç uç, token bloğunun içinde; `authenticated`
+  artık kimliği context'e de koyuyor (`authorisedAs`).
+- **Panel**: `lib/src/proposals/` (model, servis, sağlayıcılar),
+  `ProposalsScreen` (`/proposals`), Kaynaklar'ın app bar'ında bağlantı.
+  Kartta içerik (aynen), gerekçe, öneren, proje, tarih, tainted beyanı;
+  Kabul / Reddet. Karardan sonra — 409 dahil — liste yeniden soruluyor.
+  Dizeler `Text` içinde düz İngilizce: Cihazlar ekranıyla aynı, l10n'e
+  taşınmadı (`.claude/rules/skills-flutter.md`'deki bilinen durum).
+- Belgeler: `api.md` yeni bölüm, `mcp.md` "Proposing", README, SECURITY,
+  ADR-0013 durum satırı, `plan.md` iki kutu.
+
+### Doğrulama
+
+- Go: `./scripts/ci.sh` çıkış 0. `scripts/test-postgres.sh` çıkış 0 —
+  sahiplenme PostgreSQL'de de doğru.
+- Flutter: `dart format` temiz, `flutter analyze` sorunsuz, `flutter test`
+  215 test geçti (yeni: servis 5, ekran 6, `meetsGuideline` ×4 dahil).
+- **Derlenmiş ikiliyle, `curl` ile:** cihaz token'ı `phone` ile MCP'den iki
+  öneri; `GET /proposals` ikisini `curl 1` öneren olarak listeledi; kabul
+  200 ve not `accepted_by: phone`; ikinci kabul 409 "this proposal was
+  already decided"; ret 204, ikinci ret 409, `?status=rejected` onu
+  gösterdi; token yok 401; erişim logu `as=phone`.
+- **Panel tarayıcıda gerçek sunucuyla açılmadı**; yalnızca widget
+  testleriyle.
+
+### Açık
+
+- Gerçek MCP istemcisiyle deneme [SEN].
+- Panelin tarayıcıda gerçek sunucuyla denenmesi.
+
+## 2026-12-06 — Faz 8: anlamsal arama, `ı` katlaması, tekrarlar (ADR-0043)
+
+Kullanıcı dört kararı önerilenlerle verdi: compose'da Ollama +
+`snowflake-arctic-embed2:568m`; vektörler tabloda, kosinüs Go'da; `serve`
+arka planda gömer; tekrarlar listelenir, insan siler. Dal `recall-quality`,
+`mcp-over-http`'nin üstünde.
+
+### Doğrulanan dış ayrıntılar (2026-12-06, kaynaklar ADR-0043'te)
+
+- OpenAI `openapi.yaml` 2.3.0: `/v1/embeddings`, `model` + `input`,
+  `data[].{index, embedding}`, istek şeması `additionalProperties: false`.
+- Ollama `/v1/embeddings` aynı iki alanı alıyor; model önceden çekilmeli;
+  eksik model 404. Resmi imaj `ollama/ollama`, arm64 var, port 11434,
+  `/root/.ollama`.
+- snowflake-arctic-embed-l-v2.0: sorgu öneki `query: ` (model kartı ve
+  `config_sentence_transformers.json`), belgeye önek yok; 1024 boyut.
+- modernc.org/sqlite v1.59.0'da cgo'suz sqlite-vec var (vendor'da değil);
+  seçilmedi.
+
+### Yapılan
+
+- **Şema 7**: `note_embeddings` (iki arka uç, `ON DELETE CASCADE`), birim
+  vektör little-endian float32. Tazelik `note_updated_at = notes.updated_at`
+  ile SQL'de; `PutEmbedding` aynı deyimde sürümü denetliyor (arada
+  düzenlenen not güncel diye yazılmıyor).
+- **`core/embed`**: istemci (yalnızca `model`+`input`, index ile eşleme,
+  tutarsız cevabı reddetme, `StatusError`); `Sweep` (en yeni önce, toplu;
+  400/413/422 gelirse not not tekrar, başka hata = model yok, dur);
+  `Worker` (başlangıçta, dakikada bir, yazmada uyanır; hatadan sonra
+  dakikayı bekler).
+- **`core/recall`**: hibrit `Searcher` (RRF k=60; `prefix` ve modelsiz
+  durumda yalnızca sözcük; model düşükse sözcükle cevap + stderr);
+  `Duplicates` (birebir aynı + eşik üstü benzer, proje içinde).
+- Bağlantılar: `search_notes`, `GET /notes?q=` (artık `offset` da
+  geçiyor), `evomem search`, `evomem mcp`; `api.Config.OnWrite`
+  başarılı yazmalarda gömücüyü uyandırıyor; `evomem embed`,
+  `evomem duplicates`.
+- **`ı` → `i` (SQLite)**: tetikleyiciler `replace(content,'ı','i')` ile
+  indeksliyor, sorgu terimleri de katlanıyor; `RebuildIndex` artık
+  `delete-all` + katlanmış doldurma (FTS5 `rebuild` katlamayı bozardı);
+  şema 7 eski depoyu yeniden indeksliyor. Snippet sözcüğü yazıldığı gibi
+  işaretliyor (`[veritabanı]`), test sabitliyor. Telefonun araması
+  değişmedi.
+- compose: `embedder` servisi (port yok; kabuk girişiyle `ollama serve` +
+  bir kez `ollama pull`); `server`'a `EVOMEM_EMBEDDING_URL`.
+- Ölçüm: `core/recall/testdata/recall.json` (25 not, 23 sorgu, her biri
+  bir boşluğa nişanlı), `TestMeasureRecall` (ortam değişkeniyle),
+  `scripts/measure-recall.sh` (ci.sh dışında).
+- ADR-0043 iki yerde düzeltildi (henüz commit edilmemişti): tazelik özetle
+  değil `updated_at` ile; kuyruk değil uyandırma sinyali.
+
+### Doğrulama
+
+- `./scripts/ci.sh` çıkış 0; `scripts/test-postgres.sh` çıkış 0
+  (embeddings ve katlama PostgreSQL'de de).
+- Gerçek alt süreç testi: `serve` model adresiyle açıldı, `/ingest` edilen
+  not saniyeler içinde gömüldü, ortak sözcüğü olmayan sorguyla
+  `GET /notes?q=` buldu, SIGTERM'de temiz durdu.
+- Eski depo yükseltme testi migration kaldırılınca kırmızı (mutasyonla
+  görüldü).
+
+### Açık
+
+- **Gerçek modelle ölçüm yapılmadı.** `ollama/ollama` imajı arm64'te
+  2.57 GB (sıkıştırılmış) + model ~1.2 GB; indirme izin istiyor.
+- `MinSimilarity` 0, tekrar eşiği 0.92: ikisi de ölçümle belirlenecek.
+- compose `embedder` servisi hiç çalıştırılmadı (`/bin/sh` imajda varsayıldı).
+- Doğrusal tarama; on binlerce notta yeniden bakılmalı (ADR-0043 bedeli).
+
+## 2026-12-06 — Faz 8: gerçek modelle ölçüm, taban ve eşik
+
+### Yapılan
+
+- `ollama/ollama:latest` (0.40.21, arm64) ve `snowflake-arctic-embed2:568m`
+  indirildi (kullanıcı onayıyla). compose `embedder` servisi ilk kez çalıştı:
+  kabuk girişi `ollama serve` + `ollama pull` doğru işledi.
+- Ölçüm için `embedder` durduruldu; aynı volume'la loopback'e
+  (`127.0.0.1:11435`) açılmış geçici bir konteyner kullanıldı. compose
+  dosyasına port eklenmedi.
+- Danışman uyarısıyla ölçüm genişletildi: konusu hiçbir notta olmayan 4
+  kontrol sorgusu (hibritin döndürdüğü her sonuç gürültü sayılıyor) ve
+  sorgu→not benzerlik dağılımı (istenen / istenmeyen / konusu yok).
+- Sonuç (25 not, 23 sorgu, top 5): tam metin recall@5 0.087; hibrit taban
+  0'da 0.957 ama 4 kontrol sorgusuna 20 alakasız not; 0.20'de 0.826 / 7;
+  0.25'te 0.696 / 0; 0.30'da 0.500 / 0. Önek olmadan 0.913 ve benzerlikler
+  yükseliyor — `query: ` öneki doğrulandı. 1024 boyut doğrulandı.
+- **Karar (kullanıcı): anlam tabanı 0.25.** MCP ajanı için boş cevap "hafızada
+  yok" demek; taban 0 bunu kaldırıyordu. `recall.DefaultMinSimilarity`,
+  `EVOMEM_EMBEDDING_MIN_SIMILARITY` ayarı (NaN ve [-1,1) dışı reddediliyor,
+  loga yazılıp varsayılan kullanılıyor), compose/.env.example/api.md/main.go.
+- Tekrar eşiği 0.92 kaldı, artık ölçümle: ayrı notlar en çok 0.717, aynı dilde
+  yeniden yazılmış not 0.952–0.984, çevirisi 0.769 (bulunmuyor).
+- Bağlam ölçüldü: `ollama show` 8192 diyor, ama girdi 2048 token'da
+  sessizce kesiliyor (`/v1/embeddings` ve `/api/embed`, `num_ctx` 8192 ile
+  de; nedeni bilinmiyor). Türkçe ~4.1 karakter/token, yani `maxInputRunes`
+  8000 bu sınırla aşağı yukarı aynı.
+- ADR-0043: bağlam satırı, §5 taban (ince pay, 25 not, söz değil), §6 eşik,
+  §7 ölçüm tablosu, bedeller, chunking notu. api.md ve mcp.md'de taban
+  "boş cevap olasılığı artar, söz verilmez" diye yazıldı.
+- `TestMeasureRecall` artık varsayılan tabanla (0.25) ölçüyor;
+  `EVOMEM_MEASURE_MIN_SIMILARITY` betik başlığında.
+
+### Doğrulama
+
+- `scripts/measure-recall.sh` gerçek modelle dört kez koştu (taban 0, 0.20,
+  0.25, 0.30) + öneksiz bir kez.
+- Taban ayarı testi önce kırmızı (tanımsız sabit, sonra NaN kabul ediliyordu),
+  sonra yeşil.
+
+### Açık
+
+- compose `server` → `embedder` ağ yolu uçtan uca denenmedi.
+- "geri alma" → İngilizce rollback notu hiçbir tabanda bulunmuyor (0.049).
+- `embedder` volume'u ~1.2 GB, imaj ~2.6 GB (sıkıştırılmış) diskte duruyor.
+
+## 2026-12-06 — Faz 9: Markdown içe ve dışa aktarım
+
+### Kararlar (kullanıcı, hepsi önerilen)
+
+- İlk kaynak Markdown klasörü (Apple Notes ve ikinci bağlayıcı yerine).
+- Yeniden içe aktarım kopyalamaz: evomem'in dosyası id ile eşlenir, yabancı
+  dosya aynı projede birebir aynı içerik varsa atlanır.
+- Yabancı front matter içerikten ayrılır, metadata'da ham saklanır, dışa
+  aktarımda geri yazılır.
+- Not başına bir dosya; `source_type: markdown`, tainted değil (`-tainted`
+  bayrağı var).
+
+### Yapılan
+
+- Obsidian'ın Properties sayfası okundu (obsidian.md/help/properties,
+  2026-12-06): YAML, iki `---` arası, iç içe özellik desteklenmiyor. Buna
+  göre metadata iç içe değil, JSON metni olarak tek satır yazılıyor; her
+  değer JSON string (aynı zamanda geçerli YAML çift tırnaklı scalar), YAML
+  ayrıştırıcı gerekmedi (ADR-0002).
+- ADR-0044. `core/markdown`: `Encode`/`Decode`/`FileName`, `Import`/`Export`.
+  `models.SourceMarkdown`. `evomem import [-project] [-tainted] <klasör>`,
+  `evomem export [-project] <klasör>`. README'ye bölüm.
+- Plandan bir adım öteye gidildi (ADR'de): dışa aktarılan dosyanın mtime'ı
+  notun `updated_at`'ine ayarlanıyor; içe aktarımda dosyanın sürümü
+  `max(evomem_updated_at, mtime)`. Böylece Obsidian'da düzenlenmiş bir
+  dışa aktarım dosyası geri gelince notu güncelliyor; içerik ve ham başlık
+  aynıysa saat ne derse desin hiçbir şey yazılmıyor. Burada daha yeni bir
+  düzenleme `Absorb` kuralıyla korunuyor.
+- Klasör adı: harf, rakam, `-_.` kalıyor, gerisi ve baştaki `.` yüzde
+  kodlanıyor (`..` ya da gizli klasör olamıyor). Dosyalar 0600, klasörler
+  0700. Gizli klasörler ve sembolik bağlar atlanıyor; dosya sınırı 4 MiB.
+
+### Doğrulama
+
+- `core/markdown` 22 test; yedi kural mutasyonla kırıldı ve her biri bir
+  testi kırmızıya çevirdi (gizli klasör, sembolik bağ, tekrar, aynı sürüm,
+  mtime, baştaki nokta, Chtimes). Komut testleri önce kırmızı, sonra yeşil.
+
+### Danışman incelemesinden sonra
+
+- **Senkron hatası düzeltildi.** İlk sürüm notları dosyanın eski tarihiyle
+  yazıyordu. Senkron `(updated_at, id)` > imleç ile ittiği için bu notlar
+  aynaya hiç gitmezdi, arşiv de onları senkronlanmış sanıp silerdi. Artık
+  içe aktarımın yazdığı her not şimdiki zamanla tarihleniyor; yabancı
+  dosyanın mtime'ı `created_at`'te kalıyor. Mevcut not `Update` ile
+  güncelleniyor. Test: imleç "şimdi"deyken içe aktarılan iki not
+  `PendingCount`'ta görünüyor.
+- **Kullanıcı kararları:** silinen notun dosyası atlanıyor ve söyleniyor
+  (`DB.Deleted`, tombstone tablosu; her iki arka uçta test edildi);
+  `-tainted` hiçbir `evomem_` satırına güvenmiyor, her dosya yabancı.
+- Bağlantı olan kök klasör çözülüyor (WalkDir bağlantı köke girmiyordu, 0
+  not sessizce). `._` dosyaları atlanıyor. UTF-8 olmayan ya da NUL içeren
+  dosya atlanıyor (PostgreSQL'de tüm koşuyu düşürürdü).
+- Değerler tek tırnaklı ve tırnaksız da okunuyor (Obsidian başlığı yeniden
+  yazarsa diye; Obsidian'la denenmedi). Saklanan başlıktaki `evomem_` ya da
+  `---` satırları dışa aktarımda `# ` ile yoruma çevriliyor.
+- Dokuz yeni kural mutasyonla kırıldı, her biri bir testi kırmızıya çevirdi.
+- İkinci danışman turu: kopyalanmış ama düzenlenmemiş bir export (`cp -r`,
+  clone; mtime yeni) burada yapılmış daha yeni düzenlemenin üstüne
+  yazıyordu. Export artık `evomem_hash` yazıyor (çözülmüş içerik + saklanan
+  başlık + metadata JSON üzerinden SHA-256). mtime yalnızca hash
+  tutmuyorsa (dosya düzenlenmişse) sayılıyor. Tombstone yalnızca not
+  burada yoksa kontrol ediliyor (geri yüklemeden sonra not tombstone'la
+  birlikte var olabilir). `-tainted` komut seviyesinde test edildi.
+  Üçü de testle ve mutasyonla doğrulandı.
+- ADR'deki arşiv cümlesi koda göre düzeltildi (arşiv `created_at` ile
+  seçiyor, yalnızca senkronlanmışları). Yeni bedeller: pull'dan önce içe
+  aktarım aynayı eski içerikle ezer (README'de uyarı); `Forget` tombstone
+  bırakmaz; yabancı notun eski `created_at`'i senkron + arşivden sonra onu
+  yerelden düşürür.
+- MCP `source_type` açıklamasına `markdown`; SECURITY.md'ye paragraf.
+
+### Açık
+
+- Yabancı dosya içe aktarıldıktan sonra düzenlenirse yeni not olur (bedel).
+- Arşivlenmiş tombstone'u olan silinmiş not eski export'tan geri gelir.
+- Gerçek bir Obsidian vault'uyla denenmedi.
+- 2026-12-08, kullanıcı: yabancı notun `created_at`'i dosyanın zamanı kalır
+  (arşiv bedeli kabul; ADR-0044'e yazıldı).
+
+## 2026-12-08 — Yığılmış PR'lar main'e ulaşmamıştı
+
+- #25 `main`'e squash ile birleşti; #26 ve #27 ise kendi taban dallarına
+  (`instruction-layer`, `mcp-over-http`) birleşti. Faz 7 ve 8 `main`'de yoktu.
+- Kullanıcı onayıyla `markdown-io`, `main`'in üstüne yeniden kuruldu
+  (`git rebase --onto origin/main 1a9ff49`). #25'in commit'leri düştü,
+  Faz 7–9'un üç commit'i kaldı. Eski uçla fark yalnızca `main`'deki iki
+  dependabot dosyası. `--force-with-lease` ile push edildi; #31'in tabanı
+  `main`, başlığı ve açıklaması üç fazı anlatıyor.
+- `ci.sh` yeşil. Yerel Flutter, `main`'deki very_good_analysis 11.1.0'ı
+  (Dart ^3.14) çözemiyor; SDK yükseltilmedi, mobil kontrolleri GitHub CI.
+- Ders: yığılı PR'da alttaki birleşince üstekinin tabanı `main`'e
+  çevrilmeden birleştirilmemeli.

@@ -392,6 +392,55 @@ func TestLongLineIsRead(t *testing.T) {
 
 // --- the tool set ---
 
+// A client decides whether to ask before a call from these, so each one is
+// pinned: a write tool that called itself read-only would be called without
+// the person being asked (ADR-0041).
+func TestEveryToolSaysWhetherItWrites(t *testing.T) {
+	s, _ := newTestServer(t)
+	type hints struct{ readOnly, destructive, idempotent bool }
+	read := hints{readOnly: true, idempotent: true}
+	want := map[string]hints{
+		"search_notes":        read,
+		"get_note":            read,
+		"get_project_context": read,
+		"list_projects":       read,
+		"list_clusters":       read,
+		"get_cluster":         read,
+		"propose_note":        {},
+		"create_cluster":      {},
+		"update_cluster":      {destructive: true, idempotent: true},
+		"delete_cluster":      {destructive: true, idempotent: true},
+	}
+
+	d := modern(t, s, 1, "tools/list", "")
+	for _, raw := range d.Result["tools"].([]any) {
+		tool := raw.(map[string]any)
+		name := tool["name"].(string)
+		a, ok := tool["annotations"].(map[string]any)
+		if !ok {
+			t.Errorf("%s has no annotations", name)
+			continue
+		}
+		got := map[string]bool{}
+		for _, key := range []string{"readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"} {
+			v, ok := a[key].(bool)
+			if !ok {
+				t.Errorf("%s: %s is %v, want a boolean said out loud", name, key, a[key])
+			}
+			got[key] = v
+		}
+		w := want[name]
+		if got["readOnlyHint"] != w.readOnly || got["destructiveHint"] != w.destructive ||
+			got["idempotentHint"] != w.idempotent {
+			t.Errorf("%s: %v, want %+v", name, a, w)
+		}
+		// Every tool works on this store and nothing outside it.
+		if got["openWorldHint"] {
+			t.Errorf("%s claims an open world", name)
+		}
+	}
+}
+
 func TestListTools(t *testing.T) {
 	s, _ := newTestServer(t)
 
@@ -968,7 +1017,7 @@ func TestProposeThenAccept(t *testing.T) {
 		`{"project_id":"evomem","content":"vacuum needs the explicit rowid"}`)
 	id := result["structuredContent"].(map[string]any)["proposal_id"].(string)
 
-	if _, err := db.AcceptProposal(ctx, id); err != nil {
+	if _, err := db.AcceptProposal(ctx, id, "terminal"); err != nil {
 		t.Fatal(err)
 	}
 

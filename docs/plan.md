@@ -152,30 +152,56 @@ Dış protokol ayrıntıları yazılmadan önce resmi belgeden doğrulanır.
       (`sslmode=require`) denemesi; sonuç "Doğrulama kaydı"na
 
 ## Faz 7: MCP erişimi
-Önce karar: uzak MCP'nin kimliği — cihaz token'ı (ADR-0030) mı, OAuth mı; ve
-TLS'in kimde olduğu (ADR-0010). claude.ai bağlayıcı şartları resmi sayfadan
-doğrulanacak; 2026-12-06'da yalnızca arama özetinden okundu.
-- [ ] Araçlara `readOnlyHint` / `destructiveHint` ek açıklamaları
-- [ ] `evomem serve` içinde Streamable HTTP taşıması (stdio kalır)
-- [ ] Öneri kuyruğu için HTTP uçları (listele, kabul, ret) — bugün yalnızca
-      `evomem review`
-- [ ] Panelde öneri inceleme ekranı
-- [ ] Claude Code'dan uzak bağlantıyla ve claude.ai'dan uçtan uca deneme
+Karar verildi (2026-12-06) → ADR-0041: cihaz token'ı statik Bearer başlığı
+olarak, `evomem serve` içinde `/mcp`, iki sürüm oturumsuz, TLS tünelde.
+claude.ai şartları resmi sayfalardan doğrulandı.
+- [x] Araçlara `readOnlyHint` / `destructiveHint` / `idempotentHint` /
+      `openWorldHint` ek açıklamaları
+- [x] `evomem serve` içinde Streamable HTTP taşıması (stdio kalır); context
+      istek başına (ADR-0040'ın değişikliği)
+- [x] Öneri kuyruğu için HTTP uçları (listele, kabul, ret). Karar
+      (2026-12-06) → ADR-0042, ADR-0013'ü değiştirir: kabul token'la da
+      olur, `accepted_by` notun metadata'sında; önce sahiplenme, iki kabul
+      tek not
+- [x] Panelde öneri inceleme ekranı (Kaynaklar → Öneriler; gerekçe, öneren,
+      tainted beyanı)
+- [x] Derlenmiş ikiliyle `curl` üzerinden uçtan uca (iki sürüm, token,
+      Origin, hata kodları, erişim logu)
+- [ ] **[SEN]** Claude Code'dan (`claude mcp add --transport http`) ve
+      tünel arkasından claude.ai'dan gerçek istemciyle deneme
 
 ## Faz 8: Geri çağırma kalitesi
 Önce karar: gömme (embedding) nereden gelir ve nerede saklanır. ADR-0002
 (yeni bağımlılık yok) ve ADR-0001 (cgo yok) ile etkileşir; iki arka uçta da
 çalışmalı (ADR-0028).
-- [ ] Anlamsal arama + FTS ile hibrit sıralama, `search_notes` üzerinden
-- [ ] SQLite'ta `ı` → `i` katlaması (ADR-0003'ün bilinen sınırı)
-- [ ] Tekrar eden notların ayıklanması (bugün yalnızca öneri kuyruğunda var)
-- [ ] Ölçüm: aynı sorgu kümesinde FTS ile hibritin karşılaştırması
+Karar verildi (2026-12-06) → ADR-0043: OpenAI-uyumlu `/v1/embeddings`,
+varsayılanı compose'da Ollama + `snowflake-arctic-embed2:568m`; vektörler
+iki arka uçta da `note_embeddings` tablosunda, kosinüs Go'da; `serve` arka
+planda sınırlı kuyrukla gömer; RRF ile hibrit; tekrarlar listelenir, insan
+siler.
+- [x] Anlamsal arama + FTS ile hibrit sıralama, `search_notes` üzerinden
+      (`GET /notes?q=`, `evomem search` de). Sapma: kuyruk yerine uyandırma
+      sinyali + süpürme; tazelik içerik özeti yerine `updated_at` ile
+      (ADR-0043 §3–4 düzeltildi)
+- [x] SQLite'ta `ı` → `i` katlaması (ADR-0003 değişikliği, şema 7)
+- [x] Tekrar eden notların ayıklanması: `evomem duplicates` listeler, silmez
+- [x] Ölçüm: aynı sorgu kümesinde FTS ile hibritin karşılaştırması —
+      2026-12-06, gerçek modelle: recall@5 0.087 → 0.696 (taban 0.25).
+      Sapma: kümeye konusu hiçbir notta olmayan 4 kontrol sorgusu eklendi;
+      taban (`EVOMEM_EMBEDDING_MIN_SIMILARITY`) bu ölçümden çıkan bir ayar
+      oldu (ADR-0043 §5, §7)
 
 ## Faz 9: Kaynaklar
 Önce karar: hangi kaynak önce. Apple Notes'un genel bir bulut API'si yok
 (ADR-0025), yol Shortcuts → `/ingest`.
 - [ ] Apple Notes: Shortcuts tarifi + `source_type`, belgesiyle
-- [ ] Markdown içe aktarma ve dışa aktarma komutu
+- [x] Markdown içe aktarma ve dışa aktarma komutu — `evomem import` /
+      `evomem export` (ADR-0044); ilk kaynak olarak bu seçildi. Sapma:
+      onaylanan planda "yalnızca daha yeniyse" vardı. Uygulamada dosyanın
+      sürümü `max(evomem_updated_at, mtime)` oldu ve yazılan not şimdiki
+      zamanla tarihleniyor (senkron için). Silinen notun dosyası atlanıyor
+      (kullanıcı kararı); `-tainted` her dosyayı yabancı sayıyor (kullanıcı
+      kararı)
 - [ ] İkinci çekme bağlayıcısı (`core/connect` bugün yalnızca Jira)
 - [ ] Toplu onayı yeniden ölç (ADR-0021); gerçek `tainted` notlar birikince
 

@@ -36,11 +36,12 @@ func (s *Server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 	offset := intParam(query.Get("offset"))
 
 	if text := strings.TrimSpace(query.Get("q")); text != "" {
-		hits, err := s.reader.Search(r.Context(), database.SearchQuery{
+		hits, err := s.search.Search(r.Context(), database.SearchQuery{
 			Text:       text,
 			ProjectID:  query.Get("project"),
 			SourceType: models.SourceType(query.Get("source")),
 			Limit:      limit,
+			Offset:     offset,
 		})
 		if err != nil {
 			http.Error(w, "could not search", http.StatusInternalServerError)

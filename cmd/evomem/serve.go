@@ -10,10 +10,13 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 
 	"github.com/forgeprint/evomem/core/api"
 	"github.com/forgeprint/evomem/core/connect"
+	"github.com/forgeprint/evomem/core/embed"
+	"github.com/forgeprint/evomem/core/mcp"
 	"github.com/forgeprint/evomem/core/organize"
 	"github.com/forgeprint/evomem/shared/database"
 )
@@ -39,6 +42,11 @@ func cmdServe(args []string, out io.Writer) error {
 		return err
 	}
 	defer db.Close()
+
+	// The same store over MCP, for an agent that cannot start `evomem mcp`
+	// here (ADR-0041). Each request brings its own context; the one given
+	// here is what stdio would use.
+	mcpServer := mcp.New(ctx, db, version)
 
 	cfg := api.Config{
 		Addr:                 getEnv("EVOMEM_ADDR", *addr),
@@ -81,6 +89,27 @@ func cmdServe(args []string, out io.Writer) error {
 			}, err
 		},
 		Recordings: recordings(),
+		MCP:        mcpServer,
+	}
+
+	// Search by meaning, and the worker that keeps it current, when a
+	// model is configured (ADR-0043). Off, both are the store's own
+	// full-text search and nothing runs in the background.
+	searcher, client := searcherFor(db, os.Stderr)
+	cfg.Search = searcher
+	mcpServer.SearchWith(searcher)
+	var worker sync.WaitGroup
+	if client != nil {
+		w := embed.NewWorker(db, client, os.Stderr)
+		cfg.OnWrite = w.Notify
+		worker.Add(1)
+		go func() {
+			defer worker.Done()
+			w.Run(ctx)
+		}()
+		// The store closes after the worker has stopped, not under it.
+		defer worker.Wait()
+		defer stop()
 	}
 
 	server, err := api.New(db, cfg)

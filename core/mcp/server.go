@@ -12,22 +12,39 @@ type Server struct {
 	db   *database.DB
 	info Implementation
 
-	// ctx bounds every query the tools run. The transport has no request
-	// scope of its own, so the process's context is the only one there is.
-	// A transport that has one, such as HTTP, has to change this (ADR-0040).
+	// search answers search_notes. The store's own full-text search
+	// unless SearchWith gave it one that also ranks by meaning
+	// (ADR-0043).
+	search Searcher
+
+	// ctx is what stdio requests run on. That transport, as this server
+	// implements it, has no request scope, so the process's context is the
+	// only one there is. HTTP requests bring their own (ADR-0041).
 	ctx context.Context
 
-	// client is how the last request's sender named itself, used as a
-	// label on a proposal. A client says what it likes; nothing is
-	// decided by it.
-	client string
-
-	// legacy records that this process has been opened with an initialize
-	// handshake. It is the one piece of connection state the server keeps,
-	// and only the legacy era is entitled to it: the modern protocol
-	// forbids inferring anything from a previous request, which is why
-	// every modern request is checked on its own below.
+	// legacy records that this stdio process has been opened with an
+	// initialize handshake. It is the one piece of connection state the
+	// server keeps, and only the legacy era over stdio is entitled to it:
+	// the modern protocol forbids inferring anything from a previous
+	// request, and HTTP has no session to infer it from.
 	legacy bool
+}
+
+// call is what one request carries through the server, so that nothing
+// about one request is kept where a concurrent one could overwrite it.
+type call struct {
+	// ctx bounds every query the request's tools run. Over HTTP it ends
+	// when the client hangs up, which the specification treats as
+	// cancelling the request.
+	ctx context.Context
+
+	// legacy means the request may omit _meta: it belongs to the legacy
+	// era, by a handshake over stdio or by its header over HTTP.
+	legacy bool
+
+	// client is how the sender named itself, used as a label on a
+	// proposal. A client says what it likes; nothing is decided by it.
+	client string
 }
 
 // New returns a server over a store.
@@ -36,24 +53,38 @@ func New(ctx context.Context, db *database.DB, version string) *Server {
 		ctx = context.Background()
 	}
 	return &Server{
-		db:   db,
-		info: Implementation{Name: "evomem", Version: version},
-		ctx:  ctx,
+		db:     db,
+		info:   Implementation{Name: "evomem", Version: version},
+		ctx:    ctx,
+		search: db,
+	}
+}
+
+// Searcher is what search_notes asks. *database.DB is one; recall.Searcher,
+// which adds ranking by meaning, is the other.
+type Searcher interface {
+	Search(ctx context.Context, q database.SearchQuery) ([]database.SearchHit, error)
+}
+
+// SearchWith makes search_notes ask s instead of the store. Called once,
+// before the server answers anything.
+func (s *Server) SearchWith(search Searcher) {
+	if search != nil {
+		s.search = search
 	}
 }
 
 // dispatch routes one request and returns the result together with the era it
 // was answered in.
-func (s *Server) dispatch(req request) (map[string]any, string, *rpcError) {
-	// An initialize request is how a legacy client opens, and the only
-	// thing that puts this process into the legacy era.
+func (s *Server) dispatch(c *call, req request) (map[string]any, string, *rpcError) {
+	// An initialize request is how a legacy client opens. Whether that
+	// opening is remembered is the transport's business.
 	if req.Method == "initialize" {
-		s.legacy = true
 		result, err := s.initialize(req.Params)
 		return result, Legacy, err
 	}
 
-	era, err := s.era(req.Params)
+	era, err := s.era(c, req.Params)
 	if err != nil {
 		return nil, "", err
 	}
@@ -64,7 +95,7 @@ func (s *Server) dispatch(req request) (map[string]any, string, *rpcError) {
 	case "tools/list":
 		return s.listTools(), era, nil
 	case "tools/call":
-		result, err := s.callTool(req.Params)
+		result, err := s.callTool(c, req.Params)
 		return result, era, err
 	case "ping":
 		return map[string]any{}, era, nil
@@ -75,7 +106,7 @@ func (s *Server) dispatch(req request) (map[string]any, string, *rpcError) {
 
 // era decides which revision a request is speaking, and rejects it when the
 // answer is neither.
-func (s *Server) era(raw json.RawMessage) (string, *rpcError) {
+func (s *Server) era(c *call, raw json.RawMessage) (string, *rpcError) {
 	var p params
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &p); err != nil {
@@ -91,7 +122,7 @@ func (s *Server) era(raw json.RawMessage) (string, *rpcError) {
 	if version == "" {
 		// No per-request version. Only a client that has already shaken
 		// hands is entitled to that.
-		if s.legacy {
+		if c.legacy {
 			return Legacy, nil
 		}
 		return "", errf(codeInvalidParams,

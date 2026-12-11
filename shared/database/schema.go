@@ -12,7 +12,7 @@ import (
 // Unlike a derived index, this file is the only copy of the user's notes: a
 // version it does not recognise is an error the caller has to see, never a
 // reason to start again.
-const schemaVersion = 6
+const schemaVersion = 7
 
 // The schema. Two things in it are worth explaining.
 //
@@ -61,18 +61,14 @@ CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
 	tokenize='unicode61 remove_diacritics 2'
 );
 
-CREATE TRIGGER IF NOT EXISTS notes_fts_insert AFTER INSERT ON notes BEGIN
-	INSERT INTO notes_fts(rowid, content) VALUES (new.rowid, new.content);
-END;
-
-CREATE TRIGGER IF NOT EXISTS notes_fts_delete AFTER DELETE ON notes BEGIN
-	INSERT INTO notes_fts(notes_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
-END;
-
-CREATE TRIGGER IF NOT EXISTS notes_fts_update AFTER UPDATE ON notes BEGIN
-	INSERT INTO notes_fts(notes_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
-	INSERT INTO notes_fts(rowid, content) VALUES (new.rowid, new.content);
-END;
+-- The index holds the content with ı folded to i, so that veritabani finds
+-- veritabanı: unicode61 folds every diacritic but that one, because U+0131 is
+-- a letter of its own rather than an i with a mark (ADR-0003). Folding one
+-- letter onto another keeps every token where it was, so snippet() still
+-- marks the words in the content as written. The delete trigger hands FTS5
+-- the folded text, because an external-content delete has to name exactly
+-- what was indexed.
+` + ftsTriggers + `
 
 -- Schema 2: what the sync engine needs.
 
@@ -189,7 +185,83 @@ CREATE TABLE IF NOT EXISTS tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tokens_hash ON tokens(hash);
+
+-- Schema 7: a vector per note, for search by meaning (ADR-0043).
+--
+-- A table of its own rather than a column on notes: the atomic fields do not
+-- move, and a store with no model configured has an empty table and nothing
+-- else. One row per note: a new model's vector replaces the old one.
+--
+-- note_updated_at is the note's updated_at when it was read to be embedded.
+-- Comparing it with the note's own is how a vector of what the note used to
+-- say is told apart from a current one, in SQL and on both backends.
+--
+-- vector is little-endian float32, normalised to unit length, so that cosine
+-- similarity is a dot product computed in Go. No extension type, so the same
+-- bytes go into SQLite and PostgreSQL.
+CREATE TABLE IF NOT EXISTS note_embeddings (
+	note_id         TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+	model           TEXT NOT NULL,
+	note_updated_at DATETIME NOT NULL,
+	dims            INTEGER NOT NULL,
+	vector          BLOB NOT NULL,
+	embedded_at     DATETIME NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_note_embeddings_model ON note_embeddings(model);
 `
+
+// ftsTriggers keep notes_fts in step with notes. Declared once, because the
+// schema creates them and the step that folded ı into the index (schema 7)
+// replaces the older ones with these.
+const ftsTriggers = `
+CREATE TRIGGER IF NOT EXISTS notes_fts_insert AFTER INSERT ON notes BEGIN
+	INSERT INTO notes_fts(rowid, content) VALUES (new.rowid, replace(new.content, 'ı', 'i'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS notes_fts_delete AFTER DELETE ON notes BEGIN
+	INSERT INTO notes_fts(notes_fts, rowid, content)
+		VALUES ('delete', old.rowid, replace(old.content, 'ı', 'i'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS notes_fts_update AFTER UPDATE ON notes BEGIN
+	INSERT INTO notes_fts(notes_fts, rowid, content)
+		VALUES ('delete', old.rowid, replace(old.content, 'ı', 'i'));
+	INSERT INTO notes_fts(rowid, content) VALUES (new.rowid, replace(new.content, 'ı', 'i'));
+END;
+`
+
+// refillIndex empties the full-text index and fills it again from notes,
+// folded the way the triggers fold.
+//
+// Not FTS5's 'rebuild': that reads notes.content as it is, unfolded, and the
+// first repair would quietly undo the fold. 'delete-all' is the command FTS5
+// gives an external-content table for exactly this.
+const refillIndex = `
+INSERT INTO notes_fts(notes_fts) VALUES('delete-all');
+INSERT INTO notes_fts(rowid, content) SELECT rowid, replace(content, 'ı', 'i') FROM notes;
+`
+
+// foldDotlessI replaces the triggers of schema 6 and earlier, which indexed
+// content as written, and re-indexes every note folded (schema 7). Nothing
+// to do on PostgreSQL, whose configuration has folded ı since ADR-0028.
+func foldDotlessI(ctx context.Context, tx *txn) error {
+	if tx.dialect == dialectPostgres {
+		return nil
+	}
+	for _, statement := range []string{
+		`DROP TRIGGER IF EXISTS notes_fts_insert`,
+		`DROP TRIGGER IF EXISTS notes_fts_delete`,
+		`DROP TRIGGER IF EXISTS notes_fts_update`,
+		ftsTriggers,
+		refillIndex,
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // migrate creates the schema if it is absent, brings an older file forward,
 // and refuses a file written by a version this build does not know.
@@ -273,6 +345,7 @@ var migrations = []func(context.Context, *txn) error{
 	addClusters,    // 3 -> 4
 	addConnections, // 4 -> 5
 	nil,            // 5 -> 6: the declarative schema was the whole change
+	foldDotlessI,   // 6 -> 7: ı in the index; note_embeddings is declarative
 }
 
 // addConnections creates the table ADR-0025 introduced.
@@ -388,7 +461,7 @@ func (d *DB) RebuildIndex(ctx context.Context) error {
 	if d.write.dialect == dialectPostgres {
 		return nil
 	}
-	_, err := d.write.ExecContext(ctx, `INSERT INTO notes_fts(notes_fts) VALUES('rebuild')`)
+	_, err := d.write.ExecContext(ctx, refillIndex)
 	if err != nil {
 		return fmt.Errorf("database: rebuilding the index: %w", err)
 	}

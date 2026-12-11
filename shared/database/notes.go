@@ -292,6 +292,22 @@ func (d *DB) Delete(ctx context.Context, id string) error {
 	return d.removeRecording(id)
 }
 
+// Deleted reports whether this machine deleted the note and still holds
+// the tombstone. An archive run clears tombstones that have been synced and
+// are old enough, so false means "not known to be deleted", not "never was".
+func (d *DB) Deleted(ctx context.Context, id string) (bool, error) {
+	id, err := models.NormalizeULID(id)
+	if err != nil {
+		return false, err
+	}
+	var n int
+	if err := d.read.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM deletions WHERE id = ?`, id).Scan(&n); err != nil {
+		return false, fmt.Errorf("database: reading the deletion of %s: %w", id, err)
+	}
+	return n > 0, nil
+}
+
 // ListOptions bounds a listing. A zero Limit means defaultLimit.
 type ListOptions struct {
 	ProjectID  string

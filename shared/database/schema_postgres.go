@@ -131,6 +131,18 @@ var postgresSchema = []string{
 		revoked_at   TEXT
 	)`,
 	`CREATE INDEX IF NOT EXISTS idx_tokens_hash ON tokens(hash)`,
+
+	// A vector per note (ADR-0043). BYTEA rather than pgvector's type:
+	// the image stays stock, and the bytes are the ones SQLite stores.
+	`CREATE TABLE IF NOT EXISTS note_embeddings (
+		note_id         TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+		model           TEXT NOT NULL,
+		note_updated_at TEXT NOT NULL,
+		dims            INTEGER NOT NULL,
+		vector          BYTEA NOT NULL,
+		embedded_at     TEXT NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS idx_note_embeddings_model ON note_embeddings(model)`,
 }
 
 // postgresSearchSchema builds the full-text objects.

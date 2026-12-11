@@ -1,6 +1,6 @@
 # ADR-0040: the MCP server keeps the process's context
 
-**Status:** accepted · **Date:** 2026-12-06
+**Status:** accepted, amended by [ADR-0041](0041-mcp-over-http.md) · **Date:** 2026-12-06
 
 ## Context
 
@@ -29,6 +29,11 @@ parameter that would always hold the same value. `mcp.New` takes the context
 rather than calling `context.Background()` itself, so the caller decides what
 ends the server; today `cmd/evomem` passes `context.Background()`, and the
 server ends when stdin closes.
+
+> **Amended 2026-12-06.** ADR-0041 made the context per request, as the
+> second cost below said it would have to be. Over HTTP a query runs on
+> `r.Context()`; over stdio it still runs on the process's context, which is
+> all that transport has.
 
 ## Costs
 

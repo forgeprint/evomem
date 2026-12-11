@@ -35,6 +35,40 @@ reading before relying on this: no replay window on the Jira signature, so a
 captured delivery can be replayed until the secret is changed, and no
 per-sender identity beyond the shared secret.
 
+**MCP over HTTP.** `evomem serve` also answers the MCP tools on `/mcp`, behind
+the same bearer tokens, so an agent elsewhere — Claude's cloud among them —
+can read the memory. Through a tunnel that means every note is one token away
+from the internet; a token made for one client can be revoked alone. A
+browser's `Origin` is refused unless it was configured, against DNS
+rebinding. See [ADR-0041](docs/adr/0041-mcp-over-http.md).
+
+**Accepting a proposal over HTTP.** The review queue is decided from the panel
+too, with the same tokens. A token that can reach `/mcp` can therefore both
+propose a note and accept it: the person in the loop is whoever holds a
+token, not whoever sits at the terminal. There is no token that can propose
+but not accept. The note records which token accepted it. See
+[ADR-0042](docs/adr/0042-proposals-are-decided-from-the-panel-too.md).
+
+**Embeddings.** With `EVOMEM_EMBEDDING_URL` set, `evomem serve` sends the text
+of every note to that server to be embedded, in the background, and again
+after every edit. The compose file points it at a model on its own network
+with no published port. Pointed at a vendor, that vendor receives every note.
+See [ADR-0043](docs/adr/0043-semantic-search-beside-full-text.md).
+
+**Importing Markdown.** `evomem import` believes a file's `evomem_` lines:
+- they name the note's project and source;
+- they carry its metadata, so they can clear its tainted mark;
+- they match the file to an existing note by id, and overwrite that note
+  when the file is newer.
+
+That is right for your own export and wrong for a folder somebody else wrote.
+`-tainted` trusts no `evomem_` line. Every file becomes a new note in
+`-project`, marked tainted, and the header is kept as text. Import reads
+nothing outside the folder: it does not follow links and skips hidden
+folders. It refuses a file that is not UTF-8 text. Export writes files
+readable by their owner only.
+See [ADR-0044](docs/adr/0044-markdown-import-and-export.md).
+
 **Secrets on the command line.** Every credential — the API token, both
 webhook secrets, the PostgreSQL connection string — is read from the
 environment and never from a flag, because a flag is visible in `ps` to every

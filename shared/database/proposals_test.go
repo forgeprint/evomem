@@ -196,7 +196,7 @@ func TestAcceptProposal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	note, err := db.AcceptProposal(ctx, p.ID)
+	note, err := db.AcceptProposal(ctx, p.ID, "phone")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,6 +215,10 @@ func TestAcceptProposal(t *testing.T) {
 	// The provenance survives the decision.
 	if got, _ := note.MetaString("proposed_by"); got != "test-agent 1.0" {
 		t.Errorf("proposed_by is %q", got)
+	}
+	// And which device said yes (ADR-0042).
+	if got, _ := note.MetaString("accepted_by"); got != "phone" {
+		t.Errorf("accepted_by is %q, want phone", got)
 	}
 	if got, _ := note.MetaString("proposal_id"); got != p.ID {
 		t.Errorf("proposal_id is %q, want %s", got, p.ID)
@@ -256,7 +260,7 @@ func TestAcceptedNoteIsNotTaintedButRemembersTheClaim(t *testing.T) {
 		t.Fatal("the proposal does not report itself as tainted")
 	}
 
-	note, err := db.AcceptProposal(ctx, p.ID)
+	note, err := db.AcceptProposal(ctx, p.ID, "phone")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,14 +311,14 @@ func TestDecidingTwice(t *testing.T) {
 	if err := db.Propose(ctx, accepted); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.AcceptProposal(ctx, accepted.ID); err != nil {
+	if _, err := db.AcceptProposal(ctx, accepted.ID, "phone"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.AcceptProposal(ctx, accepted.ID); err == nil {
-		t.Error("the same proposal was accepted twice")
+	if _, err := db.AcceptProposal(ctx, accepted.ID, "phone"); !errors.Is(err, ErrProposalDecided) {
+		t.Errorf("accepting twice: %v, want ErrProposalDecided", err)
 	}
-	if err := db.RejectProposal(ctx, accepted.ID); err == nil {
-		t.Error("an accepted proposal was then rejected")
+	if err := db.RejectProposal(ctx, accepted.ID); !errors.Is(err, ErrProposalDecided) {
+		t.Errorf("rejecting what was accepted: %v, want ErrProposalDecided", err)
 	}
 
 	count, err := db.Count(ctx, ListOptions{})
@@ -323,6 +327,64 @@ func TestDecidingTwice(t *testing.T) {
 	}
 	if count != 1 {
 		t.Errorf("%d notes came from one proposal", count)
+	}
+}
+
+// Two devices pressing accept at once must not make two notes: over HTTP the
+// gap between reading the status and closing the proposal is a double tap
+// (ADR-0042).
+func TestAcceptingAtOnceMakesOneNote(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+	p := newProposal("evomem", "aynı anda iki kabul")
+	if err := db.Propose(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+
+	const tries = 8
+	errs := make(chan error, tries)
+	for range tries {
+		go func() {
+			_, err := db.AcceptProposal(ctx, p.ID, "phone")
+			errs <- err
+		}()
+	}
+	won := 0
+	for range tries {
+		err := <-errs
+		switch {
+		case err == nil:
+			won++
+		case !errors.Is(err, ErrProposalDecided):
+			t.Errorf("a losing accept failed with %v, want ErrProposalDecided", err)
+		}
+	}
+	if won != 1 {
+		t.Errorf("%d accepts succeeded, want 1", won)
+	}
+	if n, _ := db.Count(ctx, ListOptions{}); n != 1 {
+		t.Errorf("%d notes from one proposal", n)
+	}
+}
+
+// The race above is too narrow to lose reliably in a test, so the guard that
+// closes it is held up on its own: a claim lands only on a row that is still
+// pending when the write does.
+func TestAClaimLandsOnlyOnAPendingProposal(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+	p := newProposal("evomem", "sahiplenme")
+	if err := db.Propose(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.claimProposal(ctx, p.ID, ProposalAccepted); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.claimProposal(ctx, p.ID, ProposalRejected); !errors.Is(err, ErrProposalDecided) {
+		t.Errorf("a second claim: %v, want ErrProposalDecided", err)
+	}
+	if got, _ := db.GetProposal(ctx, p.ID); got.Status != ProposalAccepted {
+		t.Errorf("the second claim changed the status to %q", got.Status)
 	}
 }
 
@@ -336,7 +398,7 @@ func TestProposalNotFound(t *testing.T) {
 	if _, err := db.GetProposal(ctx, "nonsense"); !errors.Is(err, models.ErrInvalidULID) {
 		t.Errorf("got %v, want ErrInvalidULID", err)
 	}
-	if _, err := db.AcceptProposal(ctx, models.NewULID()); !errors.Is(err, ErrNotFound) {
+	if _, err := db.AcceptProposal(ctx, models.NewULID(), "phone"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
 	}
 	if err := db.RejectProposal(ctx, models.NewULID()); !errors.Is(err, ErrNotFound) {
@@ -356,7 +418,7 @@ func TestProposalsListing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.AcceptProposal(ctx, accepted.ID); err != nil {
+	if _, err := db.AcceptProposal(ctx, accepted.ID, "phone"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.RejectProposal(ctx, rejected.ID); err != nil {
