@@ -194,4 +194,14 @@ var postgresSearchSchema = []string{
 
 	`CREATE INDEX IF NOT EXISTS idx_notes_search
 		ON notes USING GIN (to_tsvector('evomem', content))`,
+
+	// Part of a word (ADR-0045 §3). pg_trgm is trusted, as unaccent is:
+	// CREATE on the database is enough. The index is over the content as
+	// written, because a folding function would have to be IMMUTABLE and
+	// unaccent is not; ILIKE uses it. The operator class is qualified
+	// because the extension lives in public and the store's own schema
+	// may come first on the search_path.
+	`CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public`,
+	`CREATE INDEX IF NOT EXISTS idx_notes_substring
+		ON notes USING GIN (content public.gin_trgm_ops)`,
 }

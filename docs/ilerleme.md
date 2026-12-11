@@ -4663,3 +4663,45 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   içinde), §6'ya sızıntının bu kaydın işi olmadığı eklendi.
 - Hibrit sızıntısı `plan.md`'de ayrı iş: "Plan dışı: anlam tabanı". Önce
   karar: düzeltme denenecek mi, nasıl.
+
+## 2026-12-11 — Faz 13 madde 1b, 2, 4, 5: kod ve ölçüm
+
+- **1b, `get_note` parçaları** (014c7f1): en çok 20.000 karakter (rune),
+  `offset`/`length`; parça olduğunda metin kalanın nasıl isteneceğini
+  söylüyor. Dört test, beş mutasyon yakalandı.
+- **2, ikinci tur** (3e3f1a9). Sapma: ADR'de seçilen "herhangi bir kelime"
+  geçici bir değişiklikle ölçüldü — tam metinde ADR-0043 kümesi 0.087 →
+  0.217, ama kelime paylaşan yok-konu sorgularına **6 not** ekledi, yani
+  ölçütü geçemedi. Yerine "biri hariç hepsi", yalnız 3–8 farklı kelimelik ve
+  önek olmayan sorguda; isabetler `partial`, MCP metni bunu söylüyor, tam
+  eşleşme kısmi olanlarla karışmıyor. Fazla kelime satırı 0 → 1.0, yok-konu
+  0 → 0, hibrit 8 → 8. Altı mutasyonun altısı yakalandı. İki arka uçta test.
+- **4, trigram** (şema 8). SQLite'ta `notes_tri` (FTS5 `trigram`,
+  dış içerik, tetikleyiciler, `delete-all` ile doldurma, `RebuildIndex` onu da
+  dolduruyor); PostgreSQL'de `pg_trgm` + `gin_trgm_ops`, parça başına
+  `ILIKE` (EXPLAIN: dizin kullanılıyor; `trusted = t`). Gömülü SQLite'ta
+  trigram var (test edildi). Üç sapma, ADR-0045 §3'te:
+  - PostgreSQL 17 `ILIKE` `İ`'yi `i`'ye indiriyor, SQLite trigram
+    indirmiyor → SQLite tetikleyicileri `İ`'yi `i`'ye katlıyor. `I`/`ı`
+    iki tarafta da ayrı. Sorgu `ı`'yı koruyor (kelime dizini katlıyordu).
+  - Üçüncü RRF listesi değil: alt dize isabetleri kelime isabetlerinin
+    arkasına, yeniden eskiye eklenen tek sözcüksel liste. Kelime dizini
+    yalnız kısmi bulduysa alt dize isabetleri öne geçiyor ve kısmi değil.
+  - Parçacık (snippet) Go'da kesiliyor.
+  Ölçüm: modelsiz kelime parçası 0 → 1.0, tanımlayıcı 0.6 → 1.0, yol 0.75
+  → 1.0, ADR-0043 kümesi 0.087 → 0.152; hibrit 0.696 → 0.739, kelime parçası
+  0.667 → 1.0; yok-konu 0 / 8 değişmedi. Bedel: 5.000 sentetik notta SQLite
+  dosyası 5,8 → 12,3 MB. Dokuz mutasyon; ikisi kaçtı (sıralama testi
+  oluşturma sırasına bağlıydı → düzeltildi; `whole` süzgeci tekrar
+  ayıklamayla gereksizdi → silindi).
+- **5, uzun notlar**: sunucu deposu (`evomem_db-data`, geçici konteynerle,
+  salt okunur) 11 not, en uzunu 71 karakter; dizüstü dosyası 3 not, şema 6.
+  8.000'i geçen yok → madde kapandı. 5432'yi başka bir proje tuttuğu için
+  `evomem-db-1` başlatılamadı; ona dokunulmadı.
+
+### Açık
+
+- 1a [SEN]: gerçek istemcide 100.000 karakterlik `get_note`.
+- Push ve PR kullanıcı onayı bekliyor.
+- "Plan dışı: anlam tabanı" (hibrit sızıntısı) karar bekliyor.
+- `ILIKE`'ın başka yerel ayar / ICU altında Türkçe davranışı ölçülmedi.

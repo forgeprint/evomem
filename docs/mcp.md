@@ -45,7 +45,8 @@ app.
 `query` is not a query language: operators and punctuation are stripped and
 every word has to appear. When no note holds every one, a query of three to
 eight words comes back with the notes that hold all but one, each marked
-`partial` and the text saying so ([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §1). All results are bounded, and a note cut at 2000
+`partial` and the text saying so ([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §1).
+Part of a word is found too: `veritaban` finds `Veritabanı` (§3). All results are bounded, and a note cut at 2000
 characters is flagged `truncated` with a pointer to `get_note`.
 
 A note longer than 20,000 characters (a Markdown file can be up to 4 MiB)

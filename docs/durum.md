@@ -6,8 +6,8 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 
 Son güncelleme: 2026-12-11 · Sürüm: **v0.1.1 yayında**
 `main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
-(1d326dc). **Faz 13** `recall-without-model` dalında (push edilmedi):
-kararlar ADR-0045'te, madde 0'ın ölçümü bitti. Yerel Flutter
+(1d326dc). **Faz 13'ün kod işleri bitti**, `recall-without-model` dalında
+(push edilmedi, PR açılmadı): ADR-0045, ölçümler §7'de. Yerel Flutter
 SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 çözemiyor; mobil kontrolleri GitHub CI koşuyor.
 
@@ -29,7 +29,7 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 10 Küme sync | karar bekliyor |
 | 11 Mobil ürünleşme | karar bekliyor |
 | 12 İşletme ve dağıtım | karar bekliyor |
-| 13 Uzun notlar, model olmadan geri çağırma | madde 0 (ölçüm) bitti; sırada 1b, 2, 4 |
+| 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045); 1a [SEN]; dal push edilmedi |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
 kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
@@ -57,7 +57,7 @@ apps/mobile        Flutter (Riverpod, go_router, sqflite, very_good_analysis, l1
                    aynı kod tarayıcıda da koşuyor (`apps/web` boş)
 ```
 
-Go şema sürümü **7**, mobil şema **v6**. Go bağımlılıkları yalnızca
+Go şema sürümü **8**, mobil şema **v6**. Go bağımlılıkları yalnızca
 `modernc.org/sqlite` ve `jackc/pgx/v5`, ikisi de vendor'lı ve saf Go. Sürümler
 `go.mod` ve `apps/mobile/pubspec.yaml`'da; dependabot güncelliyor, buraya
 yazılmıyor.
@@ -129,14 +129,13 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
   (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
   http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
-- **Faz 13: madde 0 bitti** (ADR-0045 §6). Küme 28 not / 51 sorgu, her
-  tür kendi satırında; `scripts/measure-recall.sh` URL'siz de koşuyor (yalnız
-  tam metin). Bulgular: model varken yeni türlerin hepsi bulunuyor
-  (`kilitlen` hariç), yani madde 2 ve 4 yalnızca modelsiz depoya yarar;
-  hibrit, kelime paylaşan yok-konu sorgularına 8 not döndürüyor (kod
-  değişmeden). Kabul ölçütü buna göre değişti (kullanıcı kararı): hiçbir
-  madde yok-konu sorgularına not eklemez. Sıradaki kod: `get_note`
-  parçaları, ikinci tur, trigram.
+- **Faz 13'ün kod işleri bitti** (`recall-without-model`, push edilmedi).
+  `get_note` 20.000 karakterlik parçalar; "biri hariç hepsi" ikinci turu
+  (`partial`); kelime parçası için trigram dizini, şema 8. Modelsiz tam
+  metin: ADR-0043 kümesi 0.087 → 0.152, kelime parçası / tanımlayıcı / yol
+  / fazla kelime → 1.0; hibrit 0.696 → 0.739; yok-konu sorguları 0 / 8,
+  değişmedi (ADR-0045 §7). Sırada: push ve PR (senin onayınla), sonra
+  "Plan dışı: anlam tabanı" kararı.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
@@ -185,6 +184,12 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
   her şeye sahip. → ADR-0030
 - **Tam metinde gövdeleme yok**; `ı` → `i` artık iki tarafta da katlanıyor.
   Model varsa anlamla arama boşluğun çoğunu kapatıyor. → ADR-0003, ADR-0043
+- **Kelime parçası araması `ı`'yı katlamıyor ve sırasız** (yeniden eskiye,
+  kelime eşleşmelerinin arkasında); 3 harften kısa parça yok sayılıyor;
+  SQLite dosyası ~2 kat büyüyor. `I`/`ı` iki arka uçta da ayrı, `İ` → `i`.
+  → ADR-0045 §3
+- **İkinci tur yalnızca 3–8 farklı kelimelik sorguda**, "biri hariç hepsi";
+  iki kelimelik sorgu boş dönebilir. → ADR-0045 §1
 - **Anlam tabanı, bir notla kelime paylaşan konusuz aramaya not
   döndürebiliyor** (ölçüldü: 7 sorgunun 6'sına 8 not). Ayrı iş olarak
   `plan.md`'de "Plan dışı: anlam tabanı". → ADR-0045 §6

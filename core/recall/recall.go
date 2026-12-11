@@ -1,9 +1,10 @@
 // Package recall finds notes by their words and by their meaning, and puts
 // the two together (ADR-0043).
 //
-// Full text is the store's own search and stays the floor: with no model, a
-// model that is down, or a query that is half a word, this is that search and
-// nothing else.
+// By words means the word index first, then notes that hold every word only
+// as part of a longer one (ADR-0045 §3). That list is the floor: with no
+// model or a model that is down it is the whole answer, and a query that is
+// half a word is the word index's prefix search and nothing else.
 package recall
 
 import (
@@ -47,6 +48,7 @@ type Embedder interface {
 // Store is the part of the database this needs.
 type Store interface {
 	Search(ctx context.Context, q database.SearchQuery) ([]database.SearchHit, error)
+	SearchSubstring(ctx context.Context, q database.SearchQuery) ([]database.SearchHit, error)
 	Embeddings(ctx context.Context, model string, scope database.EmbeddingScope) ([]database.Embedding, error)
 	Get(ctx context.Context, id string) (*models.Note, error)
 }
@@ -76,8 +78,9 @@ func New(store Store, embedder Embedder, log io.Writer) *Searcher {
 // Search has the shape of the store's own, so a caller can hold either.
 func (s *Searcher) Search(ctx context.Context, q database.SearchQuery) ([]database.SearchHit, error) {
 	// Half a word means nothing to a model, and asking one on every
-	// keystroke would cost a request per letter.
-	if s.embedder == nil || q.Prefix {
+	// keystroke would cost a request per letter. It is already part of a
+	// word, so the substring index has nothing to add either.
+	if q.Prefix {
 		return s.store.Search(ctx, q)
 	}
 	if !hasWords(q.Text) {
@@ -87,11 +90,12 @@ func (s *Searcher) Search(ctx context.Context, q database.SearchQuery) ([]databa
 	limit, offset := pageOf(q)
 	depth := offset + limit
 
-	wide := q
-	wide.Offset, wide.Limit = 0, depth
-	words, err := s.store.Search(ctx, wide)
+	words, err := s.byWords(ctx, q, depth)
 	if err != nil {
 		return nil, err
+	}
+	if s.embedder == nil {
+		return page(words, offset, limit), nil
 	}
 
 	near, err := s.byMeaning(ctx, q, depth)
@@ -131,6 +135,49 @@ func (s *Searcher) Search(ctx context.Context, q database.SearchQuery) ([]databa
 		}
 		hit.Score = scores[id]
 		out = append(out, hit)
+	}
+	return out, nil
+}
+
+// byWords is the lexical list, at most depth long: what the word index
+// found, then what holds every word only as part of a longer one, newest
+// first. A word match ranks above a substring match because it is the
+// stronger evidence; one list rather than two, so that fusing it with the
+// meanings weighs words and meaning as ADR-0043 measured them.
+//
+// When the word index found only notes missing a word, a note that holds
+// that word inside another is missing nothing: it comes first, and is not
+// partial.
+func (s *Searcher) byWords(ctx context.Context, q database.SearchQuery, depth int) ([]database.SearchHit, error) {
+	wide := q
+	wide.Offset, wide.Limit = 0, depth
+	words, err := s.store.Search(ctx, wide)
+	if err != nil {
+		return nil, err
+	}
+	parts, err := s.store.SearchSubstring(ctx, wide)
+	if err != nil {
+		return nil, err
+	}
+
+	// A note in both lists keeps its place in the first, and with it
+	// that list's snippet and mark.
+	first, rest := words, parts
+	if len(words) > 0 && words[0].Partial {
+		first, rest = parts, words
+	}
+
+	out := make([]database.SearchHit, 0, min(depth, len(first)+len(rest)))
+	seen := make(map[string]bool, cap(out))
+	for _, h := range append(first, rest...) {
+		if len(out) == depth {
+			break
+		}
+		if seen[h.Note.ID] {
+			continue
+		}
+		seen[h.Note.ID] = true
+		out = append(out, h)
 	}
 	return out, nil
 }

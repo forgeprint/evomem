@@ -226,3 +226,60 @@ func TestFuseIsReciprocalRank(t *testing.T) {
 		t.Fatalf("fused %v, want b a c", got)
 	}
 }
+
+// Part of a word is found with no model at all, by the substring index
+// (ADR-0045 §3).
+func TestWithNoModelPartOfAWordIsFound(t *testing.T) {
+	db := store(t)
+	a := note(t, db, "Veritabanı kilitlendi")
+	note(t, db, "kahve aldım")
+
+	hits, err := New(db, nil, nil).Search(context.Background(), database.SearchQuery{Text: "veritaban"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].Note.ID != a.ID {
+		t.Fatalf("hits %v, want %s", ids(hits), a.ID)
+	}
+	if !strings.Contains(hits[0].Snippet, "[Veritaban]ı") {
+		t.Errorf("snippet %q does not mark the part", hits[0].Snippet)
+	}
+}
+
+// A note found as a word and as part of a word ranks above one found only
+// as part of a word.
+func TestAWordRanksAbovePartOfAWord(t *testing.T) {
+	db := store(t)
+	// The word match is the older one, so newest first would put it
+	// second.
+	word := note(t, db, "deploy failed on the server")
+	part := note(t, db, "deployment notes for the release")
+
+	hits, err := New(db, nil, nil).Search(context.Background(), database.SearchQuery{Text: "deploy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ids(hits)
+	if len(got) != 2 || got[0] != word.ID || got[1] != part.ID {
+		t.Fatalf("order %v, want %s then %s", got, word.ID, part.ID)
+	}
+}
+
+// A note missing a word is partial, unless the word is there as part of
+// another: then every word is in the note after all.
+func TestPartOfAWordIsNotAMissingWord(t *testing.T) {
+	db := store(t)
+	note(t, db, "telegram webhook secret mismatched again")
+
+	hits, err := New(db, nil, nil).Search(context.Background(),
+		database.SearchQuery{Text: "telegram webhook secret mismatch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 {
+		t.Fatalf("%d hits", len(hits))
+	}
+	if hits[0].Partial {
+		t.Error("a note holding every word, one as part of another, is marked partial")
+	}
+}

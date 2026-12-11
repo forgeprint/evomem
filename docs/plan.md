@@ -284,7 +284,14 @@ katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
       `ts_rank_cd`. İki arka uçta test.
 - [ ] ~~3. Yazım düzeltmesi~~ — bu fazdan çıktı (ADR-0045 §1): PostgreSQL'de
       `fts5vocab` karşılığı yok, ve boş cevabı dolduran en olası yol bu.
-- [ ] **4. Trigram tablosu.** SQLite'ta ikinci FTS5 tablosu
+- [x] **4. Trigram tablosu.** 2026-12-11. Sapmalar (ADR-0045 §3): İ→i
+      katlaması SQLite tetikleyicilerinde (PostgreSQL ILIKE öyle yapıyor;
+      ı/I iki tarafta da ayrı); üçüncü RRF listesi değil, kelime listesinin
+      arkasına eklenen tek sözcüksel liste; PostgreSQL'de parça başına
+      `ILIKE`, GIN dizini kullanıyor (EXPLAIN). Ölçüm: modelsiz kelime
+      parçası 0 → 1.0, tanımlayıcı/yol → 1.0, ADR-0043 kümesi 0.087 → 0.152;
+      hibrit 0.696 → 0.739; yok-konu 0 / 8 değişmedi. SQLite dosyası ~2 kat.
+      Özgün metin: SQLite'ta ikinci FTS5 tablosu
       (`tokenize='trigram'`, `remove_diacritics` yok; ADR-0045 §3), 3
       karakterden kısa terim hiçbir şey bulmaz. Tetikleyiciler, `delete-all`
       ile doldurma, şema 8 (ekleme, yıkıcı değil). PostgreSQL: `pg_trgm` +
@@ -292,12 +299,14 @@ katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
       arama bunu söyler. `core/recall`'daki RRF'ye üçüncü liste; model yokken
       de çalışır. Testle öğrenilecek: gömülü SQLite 3.53.4'te trigram var mı,
       depo ne kadar büyüyor, iki arka uç aynı notları veriyor mu.
-- [ ] **5. Uzun notlar — yalnızca sayım.** Gerçek depoda 8.000 karakteri
+- [x] **5. Uzun notlar — yalnızca sayım.** 2026-12-11: sunucu deposunda 11
+      not, en uzunu 71 karakter; 8.000'i geçen yok → madde kapandı.
+      Depo büyüyünce yeniden sayılır. Gerçek depoda 8.000 karakteri
       (`core/embed/index.go:17`) geçen kaç not var? Küçükse kapanır; büyükse
       parça parça gömme kendi kararı ve ADR'siyle ayrı faz olur.
 - [x] ADR-0045: kararlar ve bedelleri (2026-12-11)
-- [ ] ADR-0045'e ölçüm tablosu (her madde için önce/sonra); `docs/mcp.md`,
-      `docs/api.md`.
+- [x] ADR-0045'e ölçüm tablosu (§7, her madde için önce/sonra);
+      `docs/mcp.md`, `docs/api.md` (2026-12-11)
 
 Kabul: her madde için önce/sonra satırı var; hiçbir madde yok-konu
 sorgularına not eklemiyor — tam metin satırı 0'da kalıyor, hibrit tabandaki

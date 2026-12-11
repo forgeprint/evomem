@@ -1,6 +1,6 @@
 # ADR-0045: Recall without a model, and long notes read in pieces
 
-**Status:** accepted; measurements pending · **Date:** 2026-12-11 · **Amends:** ADR-0043 §5 (an empty answer), ADR-0008 (`get_note` in full)
+**Status:** accepted; measured · **Date:** 2026-12-11 · **Amends:** ADR-0043 §5 (an empty answer), ADR-0008 (`get_note` in full)
 
 ## Context
 
@@ -84,8 +84,26 @@ counted, not tokens, because no tokenizer is available here (ADR-0002).
 - **PostgreSQL:** `pg_trgm` with a `gin_trgm_ops` index over the raw content.
 
 Both match regardless of letter case and treat Turkish letters as letters of
-their own. The trigram list joins the word ranking and the semantic ranking in
-the rank fusion of `core/recall`, so it works with no model.
+their own. A note must hold every part of three or more characters; shorter
+parts are left out of the query.
+
+**As built (2026-12-11), three things differ from the paragraph above:**
+
+- **İ is folded to i, on SQLite only, by the triggers.** PostgreSQL's
+  `ILIKE` (17, `en_US.utf8`, libc) lowers `İ` to `i`, and SQLite's trigram
+  tokenizer does not. Without the fold, `ipta` found `İptal` on one backend
+  and not the other. `ı` and `I` stay apart on both: `IĞDIR` finds nothing
+  in `ığdır` on either. The query folds `İ` too, and keeps `ı`, which the
+  word index folds.
+- **Not a third list in the fusion.** The substring matches are appended to
+  the word matches, newest first, as one lexical list; when the word index
+  found only partial matches (§1), the substring matches go first and are
+  not partial. Two lists in the fusion, as ADR-0043 measured, rather than
+  lexical evidence counted twice against meaning.
+- **PostgreSQL matches with `ILIKE '%part%'`, one per part.** The
+  `gin_trgm_ops` index serves it (`EXPLAIN` on 17: a bitmap index scan with
+  both conditions). Neither backend's snippet function knows where a trigram
+  match starts, so the snippet is cut in Go.
 
 Folding was not chosen because of PostgreSQL. `unaccent` is STABLE, and
 PostgreSQL refuses a STABLE function in an index expression
@@ -175,6 +193,10 @@ row is as in §6.
 | | absent, sharing a word | 0 → **6 hits** | — |
 | 2, "all but one" (shipped) | a word in no note | 0.000 → 1.000 | 1.000 → 1.000 |
 | | absent, both kinds | 0 → 0 | 8 → 8 hits |
+| 4, part of a word (shipped, after 2) | ADR-0043's set | 0.087 → 0.152 (MRR 0.174) | 0.696 → 0.739 |
+| | part of a word | 0 → 1.000 | 0.667 → 1.000 |
+| | identifier / path | 0.600 / 0.750 → 1.000 | 1.000 → 1.000 |
+| | absent, both kinds | 0 → 0 | 8 → 8 hits |
 
 The "any of the words" row was measured with full text only, on a
 throwaway change, and kept for the record.
@@ -185,7 +207,12 @@ throwaway change, and kept for the record.
 
 - **Schema 8.** The trigram table needs triggers, and a fill with
   `delete-all`, as `notes_fts` has. On PostgreSQL it needs a second GIN
-  index. Both grow the store; how much is measured.
+  index. On SQLite it **doubles the file**: 5,000 synthetic notes of about
+  650 bytes went from 5.8 MB to 12.3 MB after `VACUUM`. The vocabulary was
+  small; real notes have more distinct trigrams.
+- **A substring match has no relevance order.** Neither `ILIKE` nor a
+  trigram `MATCH` ranks alike on the two backends, so those matches come
+  newest first, after the word matches.
 - **Trigram cannot find a term shorter than 3 characters.** "Substrings
   consisting of fewer than 3 unicode characters do not match any rows when
   used with a full-text query" (sqlite.org/fts5.html, read 2026-12-11).
@@ -197,14 +224,15 @@ throwaway change, and kept for the record.
   the whole note in one call now reads the first piece and is told how to ask
   for the rest. Shorter notes are unchanged.
 - **Long notes are still embedded by their first 8,000 characters only**
-  (`core/embed/index.go:17`). How many notes that affects is counted in this
-  phase. Chunked embedding would be its own decision.
+  (`core/embed/index.go:17`). Counted on 2026-12-11: none. The server's
+  store holds 11 notes, the longest 71 characters. Chunked embedding would
+  be its own decision, when a store needs it.
 
 ### Not tried
 
-- Whether the bundled SQLite (3.53.4) has the trigram tokenizer. The FTS5 page
-  does not give the version it arrived in.
-- How `pg_trgm` treats Turkish letters under different database locales. The
-  page does not say.
+- How `ILIKE` treats Turkish letters under another locale or an ICU
+  collation. Measured only on `en_US.utf8` with libc, where it lowers `İ`
+  to `i` and leaves `I`/`ı` apart. (The bundled SQLite has the trigram
+  tokenizer: tested.)
 - What Claude Code and claude.ai do with a 100,000-character `get_note`
   result today.
