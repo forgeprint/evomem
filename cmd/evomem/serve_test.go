@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	osexec "os/exec"
@@ -50,6 +49,9 @@ func waitForListening(t *testing.T, stdout io.Reader, stderr *strings.Builder) s
 		if addr == "" {
 			t.Fatalf("the server never said it was listening: %s", stderr.String())
 		}
+		if strings.HasSuffix(addr, ":0") {
+			t.Fatalf("the server named %s, the address it was asked for, not the one it listens on", addr)
+		}
 		return addr
 	case <-time.After(10 * time.Second):
 		t.Fatal("the server did not start within ten seconds")
@@ -65,14 +67,10 @@ func serveChild(t *testing.T, env ...string) (*osexec.Cmd, string, *strings.Buil
 		t.Skip("there is no SIGTERM to send on windows")
 	}
 
-	// A port chosen here, because the server names its address before it
-	// has listened, so a port of 0 would come back as 0.
-	free, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	childAddr := free.Addr().String()
-	free.Close()
+	// Port 0: the server names the address only once it is listening on
+	// it, so the line carries the port the kernel chose, and a request
+	// sent the moment it is read is answered.
+	childAddr := "127.0.0.1:0"
 
 	cmd := osexec.Command(os.Args[0], "-test.run=^TestServeChild$")
 	cmd.Env = append(os.Environ(),
