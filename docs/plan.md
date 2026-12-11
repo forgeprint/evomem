@@ -195,6 +195,8 @@ siler.
 ## Faz 9: Kaynaklar
 Önce karar: hangi kaynak önce. Apple Notes'un genel bir bulut API'si yok
 (ADR-0025), yol Shortcuts → `/ingest`.
+**Karar verildi (2026-12-12, kullanıcı):** Apple Notes için Shortcuts tarifi
+yazılır (deneme [SEN]); ikinci çekme bağlayıcısı **GitHub** (issue/PR).
 - [ ] Apple Notes: Shortcuts tarifi + `source_type`, belgesiyle
 - [x] Markdown içe aktarma ve dışa aktarma komutu — `evomem import` /
       `evomem export` (ADR-0044); ilk kaynak olarak bu seçildi. Sapma:
@@ -209,12 +211,17 @@ siler.
 ## Faz 10: Küme sync
 Önce karar: ADR-0012 ve ADR-0024'ün değişikliği (küme sunucu → istemci),
 ADR-0034'ün sınırı.
+**Karar verildi (2026-12-12, kullanıcı):** telefonda **salt okunur önbellek**.
+Düzenleme yalnız çevrimiçi kalır, çakışma kuralı gerekmez; çekme sınırı yok
+(depo 11 not).
 - [ ] Kümelerin telefona inmesi ve çevrimdışı görünmesi
 - [ ] Telefonda düzenlenen kümenin çakışma kuralı
 - [ ] Telefonun proje ya da tarih sınırıyla çekmesi
 
 ## Faz 11: Mobil ürünleşme
 Önce karar: mağaza dağıtımı isteniyor mu (TestFlight / Play).
+**Karar verildi (2026-12-12, kullanıcı):** **mağaza yok**, kişisel kurulum
+(Xcode / adb). Release imzası kullanıcının yerel anahtarı.
 - [ ] Türkçe l10n (`app_tr.arb`); l10n dışındaki ~50 `Text` sabiti
 - [ ] Kalan dokuz ekranda `meetsGuideline` testleri
 - [ ] **[SEN]** Gerçek telefonda deneme
@@ -226,6 +233,9 @@ ADR-0034'ün sınırı.
 ## Faz 12: İşletme ve dağıtım
 Önce karar: CI'a `-race` / staticcheck eklemek (ADR-0001, ADR-0002); imajın
 nerede yayınlanacağı.
+**Karar verildi (2026-12-12, kullanıcı):** CI'a **yalnız `-race`**
+(staticcheck yok); imaj **GHCR**'da. Homebrew/betik sorulmadı: varsayılan
+depodaki bir kurulum betiği (tap ayrı bir herkese açık depo ister).
 - [ ] PostgreSQL yedeği ve geri yükleme tarifi (`docs/docker.md`: "no backup")
 - [ ] Erişim logunun dönmesi (ADR-0035'in sınırı)
 - [ ] PostgreSQL testlerinin CI'da koşması

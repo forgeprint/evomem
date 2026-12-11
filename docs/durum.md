@@ -146,9 +146,11 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   kaldı. Yalnız anlamla bulunan isabet `meaning_only` + `similarity`
   taşıyor; `search_notes` "may not be about it" diyor. 11 sızıntının 11'i
   işaretli, recall değişmedi.
-- **Sırada bir kod işi yok; her biri senin kararınla başlıyor:** Faz 9'un
-  kalanı (Apple Notes, ikinci bağlayıcı), Faz 10–12'nin açılış kararları.
-  Açık kararlar aşağıda.
+- **Faz 9–12'nin kararları verildi (2026-12-12)**, `plan.md`'de her fazın
+  başında. Sıra: Faz 9 (Apple Notes tarifi, GitHub bağlayıcısı) → Faz 12
+  (`-race`, yedek, log, PostgreSQL CI'da, GHCR) → Faz 10 (küme önbelleği) →
+  Faz 11 (l10n, erişilebilirlik, imza, arka plan, paylaşım). Her faz
+  #33'ün üstüne yığılan bir PR; #34'ün iki commit'i dala alındı (cherry-pick).
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
@@ -169,9 +171,6 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   tiyatro mu, kullanımla anlaşılacak" koşuluna bağladı. 2026-10-10'da ölçüldü:
   depoda 10 not, `tainted` olan 0. Faz 9'da yeniden ölçülecek.
 
-Küçük, ayrı: **`evomem serve` adresini dinlemeden önce yazıyor**; `-addr
-127.0.0.1:0` ile "serving on 127.0.0.1:0" der. Testler bunu boş bir portu
-önceden seçerek aşıyor.
 
 **Hiç denenmedi:** gerçek bir Telegram botu, gerçek bir Jira instance'ı, uzak
 bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten

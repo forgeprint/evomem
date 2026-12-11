@@ -4757,3 +4757,17 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   kırmızı). `main`'den ayrı dalda geri alındı, PR #34; yerelde pub get,
   format, analyze ve 215 test geçti. Yerel SDK `test_api`'yi 0.7.12'ye
   çözüyor (kilit 0.7.14) — yerel araç farkı, kilide işlenmedi.
+
+## 2026-12-12 — Faz 9–12 kararları, `main`'in CI'ı
+
+- **Kararlar (kullanıcı, hepsi önerilen seçenek):** Faz 9 Apple Notes tarifi
+  + GitHub bağlayıcısı; Faz 10 salt okunur küme önbelleği; Faz 11 mağaza yok;
+  Faz 12 yalnız `-race`, imaj GHCR. Homebrew/betik sorulmadı → betik.
+- **`main`'in `go` kontrolü de kırmızıydı:** `evomem serve` adresi dinlemeden
+  önce yazıyordu, test istemcisi bağlantı reddi alıyordu (bilinen "küçük,
+  ayrı" madde). `api.Server` `Listen`/`Serve` diye bölündü, satır dinledikten
+  sonra yazılıyor; testler port 0 ile başlıyor ve `:0` diyen satırı
+  reddediyor (eski kodla her seferinde kırmızı). #34'e eklendi.
+- Sıra: Faz 9 → 12 → 10 → 11; mobil işler #34'ün geri alması dalda olduğu
+  için yerel SDK'yla koşabiliyor. Mobilde "bitti" = CI yeşil (yerel SDK
+  sabitli olan değil; kilit dosyasındaki yerel değişiklikler işlenmez).
