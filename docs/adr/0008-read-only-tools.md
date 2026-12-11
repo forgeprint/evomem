@@ -1,6 +1,6 @@
 # ADR-0008: The MCP tool set is read-only, for now
 
-**Status:** accepted, amended by [ADR-0013](0013-proposals-need-a-person.md) · **Date:** 2026-10-06
+**Status:** accepted, amended by [ADR-0013](0013-proposals-need-a-person.md) and [ADR-0045](0045-recall-without-a-model-and-long-notes.md) · **Date:** 2026-10-06
 
 ## Context
 
@@ -32,6 +32,10 @@ Writing stays out. It is `evomem add` and, from Phase 4, the HTTP entrypoint.
 > set is no longer read-only, but memory still is: a proposal goes into its own
 > table and only a person accepting it with `evomem review` creates a note.
 > Everything below about bounded results and tool errors still holds.
+>
+> **Amended 2026-12-11.** ADR-0045 §2: `get_note` returns at most 20,000
+> characters at a time. A longer note comes in pieces, each with the offset
+> of the next, so "in full" now means "in full, across calls".
 
 ## Consequences
 

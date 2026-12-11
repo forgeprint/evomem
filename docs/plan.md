@@ -272,7 +272,7 @@ katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
       sonucunda 25.000 token sınırı uyguluyor, 50.000 karakteri geçeni
       dosyaya yazıyor (code.claude.com/docs/en/mcp, 2026-12-11); gerçekte ne
       olduğu denenmedi. Sonuç yalnızca 1b'nin önceliğini belirler.
-- [ ] **1b. `get_note` parça parça** (ADR-0045 §2). 20.000 karakterin altı
+- [x] **1b. `get_note` parça parça** (ADR-0045 §2). 2026-12-11: dört test, beş mutasyon. 20.000 karakterin altı
       bugünkü gibi; üstü ilk parçayı, toplam uzunluğu ve sıradaki `offset`'i
       döndürür; `get_note` `offset` ve `length` alır (rune). `search_notes` /
       `get_project_context` (2.000 karakter) değişmez. `docs/mcp.md`.

@@ -688,6 +688,131 @@ func TestGetNote(t *testing.T) {
 	}
 }
 
+// A note longer than one result comes in pieces, and the pieces put back
+// together are the note: no character lost or repeated at a seam
+// (ADR-0045 §2). The text is multi-byte so a byte count would show.
+func TestGetNoteReturnsALongNoteInPieces(t *testing.T) {
+	s, db := newTestServer(t)
+	ctx := context.Background()
+
+	total := 2*maxNoteChars + maxNoteChars/2
+	var content strings.Builder
+	for i := 0; content.Len() == 0 || len([]rune(content.String())) < total; i++ {
+		fmt.Fprintf(&content, "ğ%d ", i)
+	}
+	full := string([]rune(content.String())[:total])
+	n := &models.Note{ProjectID: "evomem", Content: full, SourceType: models.SourceTelegram}
+	n.MarkTainted("telegram")
+	if err := db.Create(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+
+	var got strings.Builder
+	offset := 0
+	for call := 0; ; call++ {
+		if call > 3 {
+			t.Fatal("more pieces than the note has")
+		}
+		result, isError := callTool(t, s, "get_note", fmt.Sprintf(`{"id":%q,"offset":%d}`, n.ID, offset))
+		if isError {
+			t.Fatalf("get_note at offset %d failed: %s", offset, toolText(t, result))
+		}
+		text := toolText(t, result)
+		if !strings.Contains(text, "untrusted") {
+			t.Errorf("the piece at offset %d lost the untrusted line", offset)
+		}
+		view := result["structuredContent"].(map[string]any)
+		piece, _ := view["content"].(string)
+		if len([]rune(piece)) > maxNoteChars {
+			t.Errorf("a piece of %d characters, want at most %d", len([]rune(piece)), maxNoteChars)
+		}
+		if view["total_chars"] != float64(total) {
+			t.Errorf("total_chars = %v, want %d", view["total_chars"], total)
+		}
+		got.WriteString(piece)
+
+		next, more := view["next_offset"].(float64)
+		if (view["truncated"] == true) != more {
+			t.Errorf("truncated = %v at offset %d, next_offset present = %v", view["truncated"], offset, more)
+		}
+		if !more {
+			break
+		}
+		if !strings.Contains(text, fmt.Sprintf("offset %d", int(next))) {
+			t.Errorf("the text does not say how to ask for the rest: %q", text[:200])
+		}
+		offset = int(next)
+	}
+	if got.String() != full {
+		t.Errorf("the pieces put together are %d characters and differ from the %d-character note",
+			len([]rune(got.String())), total)
+	}
+}
+
+// A note that fits comes whole, as it always did, with nothing about pieces.
+func TestGetNoteReturnsAShortNoteWhole(t *testing.T) {
+	s, db := newTestServer(t)
+	id := addNote(t, db, "evomem", strings.Repeat("kısa ", maxNoteChars/5), models.SourceManual)
+
+	result, _ := callTool(t, s, "get_note", `{"id":"`+id+`"}`)
+	view := result["structuredContent"].(map[string]any)
+	if view["truncated"] == true {
+		t.Error("a note that fits was flagged as cut")
+	}
+	if _, ok := view["next_offset"]; ok {
+		t.Error("a note that fits points at a next piece")
+	}
+	if strings.Contains(toolText(t, result), "offset") {
+		t.Error("the text of a whole note talks about offsets")
+	}
+}
+
+// length asks for less than a full piece, and never for more.
+func TestGetNoteLength(t *testing.T) {
+	s, db := newTestServer(t)
+	id := addNote(t, db, "evomem", strings.Repeat("a", maxNoteChars*2), models.SourceManual)
+
+	for _, c := range []struct{ length, want int }{
+		{100, 100},
+		{maxNoteChars * 10, maxNoteChars},
+		{0, maxNoteChars},
+	} {
+		result, _ := callTool(t, s, "get_note", fmt.Sprintf(`{"id":%q,"length":%d}`, id, c.length))
+		view := result["structuredContent"].(map[string]any)
+		piece, _ := view["content"].(string)
+		if len(piece) != c.want {
+			t.Errorf("length %d returned %d characters, want %d", c.length, len(piece), c.want)
+		}
+	}
+}
+
+// An offset or length a note cannot satisfy is the model's mistake to
+// recover from, so it is a tool error that says why.
+func TestGetNoteRefusesABadOffset(t *testing.T) {
+	s, db := newTestServer(t)
+	id := addNote(t, db, "evomem", "on karakter", models.SourceManual)
+
+	for _, args := range []string{
+		`{"id":"` + id + `","offset":-1}`,
+		`{"id":"` + id + `","offset":11}`,
+		`{"id":"` + id + `","length":-5}`,
+	} {
+		result, isError := callTool(t, s, "get_note", args)
+		if !isError {
+			t.Errorf("get_note(%s) was accepted", args)
+			continue
+		}
+		if !strings.Contains(toolText(t, result), "11 characters") {
+			t.Errorf("get_note(%s): the error does not say how long the note is: %q", args, toolText(t, result))
+		}
+	}
+
+	// The last character is still inside the note.
+	if _, isError := callTool(t, s, "get_note", `{"id":"`+id+`","offset":10}`); isError {
+		t.Error("the last character's offset was refused")
+	}
+}
+
 // Both of these are a model holding an id that means nothing, which it can
 // recover from by searching again.
 func TestGetNoteErrors(t *testing.T) {

@@ -1,6 +1,6 @@
 # ADR-0045: Recall without a model, and long notes read in pieces
 
-**Status:** accepted; measurements pending · **Date:** 2026-12-11 · **Amends:** ADR-0043 §5 (an empty answer), the `get_note` contract in `docs/mcp.md`
+**Status:** accepted; measurements pending · **Date:** 2026-12-11 · **Amends:** ADR-0043 §5 (an empty answer), ADR-0008 (`get_note` in full)
 
 ## Context
 

@@ -24,7 +24,7 @@ notes, it changes nothing a note says, and deleting it undoes it
 | Tool | Arguments | Returns |
 | - | - | - |
 | `search_notes` | `query`, and optionally `project_id`, `source_type`, `prefix`, `limit` | matching notes, best first, with the matching stretch marked; with a model configured, also notes that match by meaning ([below](#searching-by-meaning)) |
-| `get_note` | `id` | one note in full, uncut |
+| `get_note` | `id`, and optionally `offset`, `length` | one note: whole up to 20,000 characters, otherwise in pieces with `total_chars` and the next `offset` |
 | `get_project_context` | `project_id`, and optionally `source_type`, `limit`, `offset` | the project's notes, newest first, with `total` and the next `offset` |
 | `list_projects` | none | every project with notes, a count, and when the newest was written |
 | `propose_note` | `project_id`, `content`, and optionally `reason`, `tainted` | a proposal id, and `"remembered": false` |
@@ -45,6 +45,13 @@ app.
 `query` is not a query language: operators and punctuation are stripped and
 every word has to appear. All results are bounded, and a note cut at 2000
 characters is flagged `truncated` with a pointer to `get_note`.
+
+A note longer than 20,000 characters (a Markdown file can be up to 4 MiB)
+comes from `get_note` in pieces: each says `characters A to B of N` and the
+offset to ask for next, and carries `total_chars`, `offset` and
+`next_offset`. Offsets and lengths count characters, not bytes. A note that
+fits comes whole, with none of these
+([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §2).
 
 ## Configuring a client
 
