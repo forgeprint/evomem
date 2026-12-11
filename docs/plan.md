@@ -147,7 +147,8 @@ Dış protokol ayrıntıları yazılmadan önce resmi belgeden doğrulanır.
 - [ ] ADR-0017 satır 58 bayat (`@v7` → SHA'ya sabitli); değişiklik notu **[SEN]**
 - [x] `README.md` ve `docs/mcp.md`: beş küme aracı; README'de sync'in yönü ve
       `evomem mcp`'nin `EVOMEM_STORE_DSN` ile PostgreSQL açabildiği
-- [ ] **[SEN]** PR #25'i oku ve birleştir
+- [x] **[SEN]** PR #25'i oku ve birleştir (birleşti; Faz 7–9 ise #31 ile
+      2026-12-11'de `main`'e girdi)
 - [ ] **[SEN]** Tünel + gerçek Telegram botu, gerçek Jira, uzak PostgreSQL
       (`sslmode=require`) denemesi; sonuç "Doğrulama kaydı"na
 
@@ -230,3 +231,65 @@ nerede yayınlanacağı.
 - [ ] PostgreSQL testlerinin CI'da koşması
 - [ ] Yayınlanmış Docker imajı; kurulum yolu (Homebrew ya da betik)
 - [ ] v0.2.0
+
+## Faz 13: Uzun notlar ve model olmadan geri çağırma
+2026-12-11'de eklendi. Kaynak: `mksglu/context-mode`'un (ELv2) arama ve
+çıktı-kısaltma fikirleri incelendi; buraya yalnızca fikir düzeyinde girer,
+kod, eşik ve metin oradan alınmaz. Gerekçe ve kaynaklar `ilerleme.md`'de aynı
+tarihli bölümde.
+
+Beklenti: madde 2–4 ADR-0003'ün sınırını kaldırmaz (gövdeleme yok;
+`kilitlenmek` `kilitlendi`yi yine bulmaz, onu model kapatıyor). Kazanç modelin
+olmadığı kurulumda ve kelime parçası / tanımlayıcı / yol aramalarında
+beklenir; ne kadar olduğu ölçülmeden bilinmiyor. Kazandırmayan madde koda
+girmez.
+
+Karar verildi (2026-12-11) → ADR-0045 (ADR-0043 §5'i değiştirir):
+ikinci tur ("herhangi bir kelime") var, yanıt yedek olduğunu söyler,
+yok-konu sorguları 0 sonuç vermek zorunda; yazım düzeltmesi bu fazdan çıktı
+(PostgreSQL'de `fts5vocab` karşılığı yok). `get_note` en çok 20.000
+karakter, devamı `offset` / `length` (rune) ile. Trigram iki tarafta da
+katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
+üzerinde); IMMUTABLE sarmalayıcı reddedildi. Telefon kapsam dışı.
+
+- [ ] **0. Ölçüm kümesini genişlet, bugünkü sayıları al** (kod değişmeden).
+      `core/recall/testdata/recall.json`'a: yazım hatası, kelime parçası,
+      tanımlayıcı / yol (`EVOMEM_TELEGRAM_SECRET` ← "telegram secret"), bir
+      kelimesi notta olmayan çok kelimeli sorgu. Yok-konu sorgularına iki tür:
+      var olan kelimeye bir–iki harf uzak olanlar (3'ü sınar) ve bir notla tek
+      sıradan kelimeyi paylaşıp konusu hiçbir notta olmayanlar (2'yi sınar;
+      bunlar olmadan "0 sonuç" ölçütü 2 için boş yere geçer). Sonraki her
+      madde bu tabloya önce/sonra satırı ekler.
+- [ ] **1a. [SEN] Kapı:** gerçek istemcide (Claude Code; mümkünse claude.ai)
+      100.000 karakterlik notu `get_note` ile iste. Claude Code MCP
+      sonucunda 25.000 token sınırı uyguluyor, 50.000 karakteri geçeni
+      dosyaya yazıyor (code.claude.com/docs/en/mcp, 2026-12-11); gerçekte ne
+      olduğu denenmedi. Sonuç yalnızca 1b'nin önceliğini belirler.
+- [ ] **1b. `get_note` parça parça** (ADR-0045 §2). 20.000 karakterin altı
+      bugünkü gibi; üstü ilk parçayı, toplam uzunluğu ve sıradaki `offset`'i
+      döndürür; `get_note` `offset` ve `length` alır (rune). `search_notes` /
+      `get_project_context` (2.000 karakter) değişmez. `docs/mcp.md`.
+- [ ] **2. "Herhangi bir kelime" ikinci turu.** Bütün kelimeleri isteyen
+      arama (`search.go:155`) boş dönerse aynı terimlerle OR; sıra yine bm25 /
+      `ts_rank_cd`. İki arka uçta test.
+- [ ] ~~3. Yazım düzeltmesi~~ — bu fazdan çıktı (ADR-0045 §1): PostgreSQL'de
+      `fts5vocab` karşılığı yok, ve boş cevabı dolduran en olası yol bu.
+- [ ] **4. Trigram tablosu.** SQLite'ta ikinci FTS5 tablosu
+      (`tokenize='trigram'`, `remove_diacritics` yok; ADR-0045 §3), 3
+      karakterden kısa terim hiçbir şey bulmaz. Tetikleyiciler, `delete-all`
+      ile doldurma, şema 8 (ekleme, yıkıcı değil). PostgreSQL: `pg_trgm` +
+      `gin_trgm_ops` ham `content` üzerinde; eklenti kurulamazsa depo açılır,
+      arama bunu söyler. `core/recall`'daki RRF'ye üçüncü liste; model yokken
+      de çalışır. Testle öğrenilecek: gömülü SQLite 3.53.4'te trigram var mı,
+      depo ne kadar büyüyor, iki arka uç aynı notları veriyor mu.
+- [ ] **5. Uzun notlar — yalnızca sayım.** Gerçek depoda 8.000 karakteri
+      (`core/embed/index.go:17`) geçen kaç not var? Küçükse kapanır; büyükse
+      parça parça gömme kendi kararı ve ADR'siyle ayrı faz olur.
+- [x] ADR-0045: kararlar ve bedelleri (2026-12-11)
+- [ ] ADR-0045'e ölçüm tablosu (her madde için önce/sonra); `docs/mcp.md`,
+      `docs/api.md`.
+
+Kabul: her madde için önce/sonra satırı var; yok-konu sorgularının hepsi her
+satırda 0 sonuç; yedek sonuç yanıtta söyleniyor; iki arka
+uç aynı sorguya aynı notları veriyor (`scripts/test-postgres.sh`);
+`scripts/ci.sh` çevrimdışı geçiyor; yeni bağımlılık yok (ADR-0002).

@@ -1,6 +1,6 @@
 # ADR-0043: Semantic search beside full text, from a model on this machine
 
-**Status:** accepted · **Date:** 2026-12-06 · **Amends:** ADR-0003, ADR-0027
+**Status:** accepted · **Date:** 2026-12-06 · **Amends:** ADR-0003, ADR-0027 · **Amended by:** [ADR-0045](0045-recall-without-a-model-and-long-notes.md) (§5: a fallback pass when no note holds every word)
 
 ## Context
 

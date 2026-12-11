@@ -4572,3 +4572,56 @@ arka planda gömer; tekrarlar listelenir, insan siler. Dal `recall-quality`,
   (Dart ^3.14) çözemiyor; SDK yükseltilmedi, mobil kontrolleri GitHub CI.
 - Ders: yığılı PR'da alttaki birleşince üstekinin tabanı `main`'e
   çevrilmeden birleştirilmemeli.
+
+## 2026-12-11 — Faz 13 plana eklendi (context-mode incelemesi)
+
+- #31 (Faz 7–9) `main`'e squash ile birleşti (1d326dc). Faz 13'ün planı
+  `main`'den açılan `recall-without-model` dalında.
+- Kullanıcı `mksglu/context-mode`'u (Claude Code eklentisi, ELv2) incelememi
+  istedi. Büyük araç çıktısını yerel FTS5 dizinine koyup modele kısa parça
+  veriyor. Ana fikir Forgelore'un alanında; Evomem'e yalnızca arama ve uzun
+  not fikirleri uyuyor. Lisans ELv2 olduğu için kod, eşik ve metin alınmaz,
+  yalnızca fikir.
+- Alınan fikirler (kaynak: depo main `3fd9683e`, alt-ajan özeti; dosyalar
+  satır satır okunmadı): kelime ve trigram tablolarının RRF ile birleşmesi;
+  sonuç boşken `fts5vocab` üzerinden uzaklık ≤ 2 yazım düzeltmesi;
+  "herhangi bir kelime" eşleşmesi; uzun metni başlık sınırında parçalama.
+- Düzeltme: önceki cevabımda "trigram 0,087'yi iyileştirebilir" dedim, yanlış.
+  O kümenin sorguları kelime biçimi, eş anlamlı ve çeviri boşlukları için
+  yazıldı; trigram alt dize eşleştirir. Bu yüzden Faz 13 ölçüm kümesini
+  genişletmekle başlıyor.
+- Doğrulanan belgeler (2026-12-11): sqlite.org/fts5.html (trigram seçenekleri,
+  3 karakter alt sınırı, `fts5vocab`; §8 özet olarak okundu),
+  postgresql.org/docs/current/pgtrgm.html ve unaccent.html (ikisi de trusted),
+  code.claude.com/docs/en/mcp (MCP sonucu 25.000 token, 50.000 karakter
+  üstü dosyaya).
+- Kodda görülen: `get_note` notu kesmeden döndürüyor (`core/mcp/tools.go:446`);
+  gömmeye ilk 8.000 karakter gidiyor (`core/embed/index.go:17`); telefon
+  `content LIKE` ile arıyor (`notes_dao.dart:331`).
+- `durum.md`'deki "Go şema sürümü 6" bayattı, 7 yapıldı.
+
+### Açık
+
+- Faz 13'ün dört kararı: boş cevap sinyali, `get_note` sözleşmesi,
+  PostgreSQL yolu, telefonun kapsamı.
+- Madde 1a [SEN]: uzun bir `get_note` sonucunda istemcinin gerçekte ne
+  yaptığı denenmedi.
+
+## 2026-12-11 — Faz 13'ün kararları (ADR-0045)
+
+Kullanıcı dört kararın hepsinde önerileni seçti:
+
+- **Boş cevap:** tüm kelimeleri içeren not yoksa "herhangi biri" ile ikinci
+  tur; yanıt bunun yedek olduğunu söyler; yok-konu sorguları 0 sonuç vermek
+  zorunda, vermezse madde birleşmez. Yazım düzeltmesi bu fazdan çıktı
+  (PostgreSQL'de `fts5vocab` karşılığı yok).
+- **`get_note`:** en çok 20.000 karakter; üstünde ilk parça, toplam uzunluk
+  ve sıradaki `offset`; `offset` / `length` rune ile. 1a denemesi yalnızca
+  önceliği belirler.
+- **Trigram:** iki tarafta da katlamasız (SQLite `remove_diacritics` yok,
+  PostgreSQL `pg_trgm` ham metinde). IMMUTABLE sarmalayıcı reddedildi:
+  `unaccent` kuralları değişirse dizin sessizce bayatlar.
+- **Telefon:** kapsam dışı; `LIKE '%…%'` zaten alt dize araması.
+
+ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
+ölçüm tablosu madde madde eklenecek. Kod henüz yazılmadı.

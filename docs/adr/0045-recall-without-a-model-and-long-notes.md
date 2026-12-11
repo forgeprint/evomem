@@ -1,0 +1,141 @@
+# ADR-0045: Recall without a model, and long notes read in pieces
+
+**Status:** accepted; measurements pending · **Date:** 2026-12-11 · **Amends:** ADR-0043 §5 (an empty answer), the `get_note` contract in `docs/mcp.md`
+
+## Context
+
+Phase 13 started from a look at `mksglu/context-mode`, a coding-agent plugin
+that keeps large tool output out of the context window: it stores the output
+in a local SQLite full-text index and gives the agent excerpts. Its licence is
+the Elastic License 2.0. Evomem is Apache-2.0, so nothing is taken from it but
+ideas: no code, no thresholds, no text.
+
+Three of its ideas touch evomem:
+
+- a second full-text table with a trigram tokenizer, fused with the word
+  table by rank;
+- a spelling correction, tried only when a search finds nothing;
+- an "any of the words" match.
+
+Evomem also has a gap of its own. `get_note` returns a note whole
+(`core/mcp/tools.go:446`). Markdown import (ADR-0044) accepts files up to
+4 MiB, so a note can be far larger than a client will take in one result.
+Claude Code caps an MCP result at 25,000 tokens by default and saves text
+over 50,000 characters to a file (code.claude.com/docs/en/mcp, read
+2026-12-11). What a real client does with a long note has not been tried.
+
+None of this lifts ADR-0003's limit. There is still no stemming, and
+`kilitlenmek` does not find `kilitlendi`. When a model is configured, the
+model closes most of that gap (ADR-0043 §7: recall@5 0.087 → 0.696). These
+ideas are for a store with no model, and for searches by part of a word, an
+identifier or a path. The ADR-0043 fixture has no queries of those kinds, so
+it cannot show whether they help.
+
+## Decision
+
+The user chose each of these on 2026-12-11.
+
+### 1. An empty answer stays meaningful
+
+When no note holds every word, search runs a second pass that accepts a note
+holding any of them.
+
+- **The answer says it is a fallback.** An agent must be able to tell "these
+  notes hold some of your words" from "these notes match".
+- **A query about a topic no note covers must still return nothing.** The
+  fixture gains absent-topic queries that share one ordinary word with a note.
+  Without them the second pass would meet this condition vacuously. If the
+  second pass returns notes for them, it does not ship.
+
+**Spelling correction is out of this phase.** SQLite can read a vocabulary
+from `fts5vocab`, but PostgreSQL has no equivalent, and ADR-0028 requires
+both backends to behave alike. It would also be the likeliest way to answer a
+search about nothing.
+
+### 2. `get_note` returns at most 20,000 characters at a time
+
+- **A note up to 20,000 characters is returned whole, as today.**
+- **A longer note** returns its first 20,000 characters, its total length,
+  and the offset to ask for next.
+- **`get_note` takes `offset` and `length`**, counted in characters (runes),
+  not bytes. It does not take a heading: a note is not always Markdown.
+
+20,000 sits well under both of Claude Code's limits above. Characters are
+counted, not tokens, because no tokenizer is available here (ADR-0002).
+`search_notes` and `get_project_context` keep their 2,000-character cut.
+
+### 3. Trigram matching folds nothing, on both backends
+
+- **SQLite:** a second FTS5 table with `tokenize='trigram'`, without
+  `remove_diacritics`.
+- **PostgreSQL:** `pg_trgm` with a `gin_trgm_ops` index over the raw content.
+
+Both match regardless of letter case and treat Turkish letters as letters of
+their own. The trigram list joins the word ranking and the semantic ranking in
+the rank fusion of `core/recall`, so it works with no model.
+
+Folding was not chosen because of PostgreSQL. `unaccent` is STABLE, and
+PostgreSQL refuses a STABLE function in an index expression
+(`schema_postgres.go:160`). The word index gets around that through a text
+search configuration, but `pg_trgm` has no such hook. The alternative was a
+wrapper that declares `unaccent` IMMUTABLE. That is a false claim: if the
+rules ever changed, the index would go stale silently.
+
+Trigrams are for identifiers and paths, which are mostly ASCII. Typing
+`veritabani` for `veritabanı` is already handled by the word index, which
+folds `ı` (ADR-0003).
+
+`pg_trgm` is a trusted extension: a user with CREATE on the database can
+install it (postgresql.org/docs/current/pgtrgm.html, read 2026-12-11). As
+with `unaccent`, a store that cannot create it says so about search rather
+than failing to open.
+
+### 4. The phone is not part of this
+
+The phone searches with `content LIKE '%…%'` (`notes_dao.dart:331`). That is
+already a substring search, so it does part of what the trigram index adds.
+Its search belongs to Phases 10–11.
+
+### 5. Measured before it ships
+
+The fixture in `core/recall/testdata/recall.json` gains these query kinds:
+
+- typos;
+- parts of a word;
+- identifiers and paths;
+- multi-word queries with a word that no note contains;
+- both kinds of absent topic described in §1.
+
+The baseline is taken before any code changes. Each item then adds a
+before-and-after row to this record. An item that does not gain is not
+merged.
+
+## Consequences
+
+### Costs accepted
+
+- **Schema 8.** The trigram table needs triggers, and a fill with
+  `delete-all`, as `notes_fts` has. On PostgreSQL it needs a second GIN
+  index. Both grow the store; how much is measured.
+- **Trigram cannot find a term shorter than 3 characters.** "Substrings
+  consisting of fewer than 3 unicode characters do not match any rows when
+  used with a full-text query" (sqlite.org/fts5.html, read 2026-12-11).
+  PostgreSQL falls back to a full index scan for such a pattern.
+- **Trigram finds `veritaban` inside `veritabanı`, but not `veritabani`.**
+- **A fallback answer is noisier than a strict one.** It is labelled, and it
+  has to pass the absent-topic queries before it ships.
+- **`get_note` changes for notes over 20,000 characters.** A client that read
+  the whole note in one call now reads the first piece and is told how to ask
+  for the rest. Shorter notes are unchanged.
+- **Long notes are still embedded by their first 8,000 characters only**
+  (`core/embed/index.go:17`). How many notes that affects is counted in this
+  phase. Chunked embedding would be its own decision.
+
+### Not tried
+
+- Whether the bundled SQLite (3.53.4) has the trigram tokenizer. The FTS5 page
+  does not give the version it arrived in.
+- How `pg_trgm` treats Turkish letters under different database locales. The
+  page does not say.
+- What Claude Code and claude.ai do with a 100,000-character `get_note`
+  result today.
