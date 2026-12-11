@@ -157,6 +157,7 @@ type Searcher interface {
 // Server is the HTTP entrypoint.
 type Server struct {
 	http        *http.Server
+	listener    net.Listener // set by Listen
 	store       Store
 	reader      Reader
 	search      Searcher
@@ -395,9 +396,18 @@ func (s *Server) Addr() string { return s.cfg.Addr }
 // Handler exposes the mux, for tests.
 func (s *Server) Handler() http.Handler { return s.http.Handler }
 
-// ListenAndServe serves until ctx is cancelled, then stops, giving requests
-// in flight a moment to finish.
+// ListenAndServe is Listen, then Serve.
 func (s *Server) ListenAndServe(ctx context.Context) error {
+	if err := s.Listen(); err != nil {
+		return err
+	}
+	return s.Serve(ctx)
+}
+
+// Listen binds the address. After it returns, Addr is the address bound and
+// a connection to it waits to be served rather than being refused, so a
+// caller can announce the address and the announcement is true.
+func (s *Server) Listen() error {
 	listener, err := net.Listen("tcp", s.cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("api: listening on %s: %w", s.cfg.Addr, err)
@@ -407,6 +417,17 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	s.cfg.Addr = listener.Addr().String()
 	if s.http != nil {
 		s.http.Addr = s.cfg.Addr
+	}
+	s.listener = listener
+	return nil
+}
+
+// Serve serves on what Listen bound until ctx is cancelled, then stops,
+// giving requests in flight a moment to finish.
+func (s *Server) Serve(ctx context.Context) error {
+	listener := s.listener
+	if listener == nil {
+		return errors.New("api: Serve before Listen")
 	}
 
 	errs := make(chan error, 1)

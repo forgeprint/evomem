@@ -121,12 +121,17 @@ func cmdServe(args []string, out io.Writer) error {
 	// says it: two processes on one machine can quietly open two
 	// different stores.
 	fmt.Fprintf(out, "store: %s\n", db.Path())
+	// Listen before saying so: the line is what a supervisor or a test
+	// waits for, and with port 0 it is the only place the port appears.
+	if err := server.Listen(); err != nil {
+		return err
+	}
 	fmt.Fprintf(out, "serving on %s\n", server.Addr())
 	for _, r := range server.Routes() {
 		fmt.Fprintf(out, "  %s\n", r)
 	}
 
-	return server.ListenAndServe(ctx)
+	return server.Serve(ctx)
 }
 
 func parseChatProjects(s string) api.ChatProjectMap {
