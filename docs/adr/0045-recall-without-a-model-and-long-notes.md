@@ -110,6 +110,44 @@ The baseline is taken before any code changes. Each item then adds a
 before-and-after row to this record. An item that does not gain is not
 merged.
 
+### 6. The baseline, before any code changed
+
+Measured on 2026-12-11 with `scripts/measure-recall.sh`. The setup was
+`snowflake-arctic-embed2:568m` on Ollama, run in a temporary container bound
+to loopback, with floor 0.25. The fixture now has 28 notes: ADR-0043's 25,
+plus three that carry paths and identifiers. It has 51 queries, and the top
+5 hits are counted. The full-text rows come out the same with no model
+(`EVOMEM_MEASURE_WORDS=1`).
+
+| kind | n | full text | hybrid |
+| - | - | - | - |
+| ADR-0043's set | 23 | recall 0.087 | recall 0.696 |
+| ADR-0043's absent topics | 4 | 0 hits | 0 hits |
+| part of a word (`kilitlen`, `veritaban`, `yedekle`) | 3 | 0.000 | 0.667 |
+| identifier (`secret_tok`, `TELEGRAM_SECRET`, …) | 5 | 0.600 | 1.000 |
+| path (`Library/Launch`, `evomem.plist`, …) | 4 | 0.750 | 1.000 |
+| typo (`webhok secret`, `kahev makinesi`) | 2 | 0.000 | 1.000 |
+| a word in no note (`… secret mismatch`) | 3 | 0.000 | 1.000 |
+| absent topic sharing a word (`kahve falı`, …) | 4 | 0 hits | **5 hits** |
+| absent topic sharing a substring (`kapı kilit tamiri`, …) | 3 | 0 hits | **3 hits** |
+
+What this says:
+
+- **Adding three notes did not move ADR-0043's numbers.**
+- **Full text already finds most identifiers and paths.** `unicode61` splits
+  on `_`, `/` and `.`, so `TELEGRAM_SECRET` and `database/schema.go` are
+  words it knows. It misses only part of a word: `secret_tok`,
+  `arctic-embed` (the note says `embed2`), and `Library/Launch`.
+- **With the model, phase 13's kinds are already found**, except
+  `kilitlen`. Items 2 and 4 matter for a store with no model.
+- **The model answers absent topics that share a word.** It returns 8 hits
+  for 6 of the 7 new absent queries, at similarities from 0.255 to 0.406.
+  ADR-0043 §5 said the floor "makes an empty answer likelier. It does not
+  promise one". This is that limit, measured. It was there before any of
+  phase 13's code.
+- **Not added:** absent topics that are one or two letters from a real
+  word. They were for the spelling correction, which §1 took out.
+
 ## Consequences
 
 ### Costs accepted

@@ -4625,3 +4625,32 @@ Kullanıcı dört kararın hepsinde önerileni seçti:
 
 ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 ölçüm tablosu madde madde eklenecek. Kod henüz yazılmadı.
+
+## 2026-12-11 — Faz 13 madde 0: ölçüm kümesi ve taban çizgisi
+
+- Belgeler commit edildi (531e190).
+- `recall.json`'a 3 not (yol ve tanımlayıcı taşıyan: launchd plist,
+  `schema.go`, `EVOMEM_STORE_DSN`) ve 24 sorgu eklendi. Sorguya `kind`
+  alanı geldi; türü olmayan sorgu ADR-0043'ün kümesi sayılıyor. Test bilinmeyen
+  türü ve "yok-konu türü ↔ boş want" tutarsızlığını reddediyor.
+- `TestMeasureRecall` modelsiz de koşuyor (`EVOMEM_MEASURE_WORDS=1`; betik
+  URL yoksa bunu kendisi açıyor) ve tür başına özet satırı basıyor.
+- Ölçüm (yerel imaj ve hacimle, loopback'e açılmış geçici Ollama; indirme
+  yok, ölçümden sonra durduruldu): tablo ADR-0045 §6'da.
+  - ADR-0043'ün sayıları üç yeni notla değişmedi: 0.087 / 0.696, yok-konu 0.
+  - Tam metin tanımlayıcı ve yolların çoğunu zaten buluyor (`unicode61`
+    `_`, `/`, `.`'da bölüyor); kaçırdığı yalnız kelime parçası.
+  - Modelle yeni türlerin hepsi bulunuyor, `kilitlen` hariç.
+  - **Hibrit, kelime ya da alt dize paylaşan 7 yok-konu sorgusunun 6'sına
+    toplam 8 not döndürüyor** (benzerlik 0.255–0.406). ADR-0043 §5'in "taban
+    boş cevabı vaat etmez" dediği sınır; Faz 13'ün kodundan önce var.
+- Sapma: "bir–iki harf uzak" yok-konu türü eklenmedi (yazım düzeltmesi
+  çıktığı için).
+
+### Açık
+
+- Kabul ölçütü "yok-konu sorguları her satırda 0" hibrit satırında bugün
+  zaten tutmuyor. Ölçüt "hiçbir madde hiçbir satıra not eklemez" mi olmalı,
+  yoksa taban ayrıca mı ele alınmalı — kullanıcıya soruldu.
+- Madde 2 ve 4 yalnızca modelsiz depoya yarıyor; bu, onları yapma kararını
+  etkileyebilir.

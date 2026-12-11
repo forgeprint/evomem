@@ -6,8 +6,8 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 
 Son güncelleme: 2026-12-11 · Sürüm: **v0.1.1 yayında**
 `main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
-(1d326dc). **Faz 13 plana eklendi ve kararları verildi** (ADR-0045);
-`recall-without-model` dalında, henüz commit edilmedi. Yerel Flutter
+(1d326dc). **Faz 13** `recall-without-model` dalında (push edilmedi):
+kararlar ADR-0045'te, madde 0'ın ölçümü bitti. Yerel Flutter
 SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 çözemiyor; mobil kontrolleri GitHub CI koşuyor.
 
@@ -29,7 +29,7 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 10 Küme sync | karar bekliyor |
 | 11 Mobil ürünleşme | karar bekliyor |
 | 12 İşletme ve dağıtım | karar bekliyor |
-| 13 Uzun notlar, model olmadan geri çağırma | kararlar verildi (ADR-0045); kod başlamadı |
+| 13 Uzun notlar, model olmadan geri çağırma | madde 0 (ölçüm) bitti; kabul ölçütü için bir karar bekliyor |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
 kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
@@ -129,11 +129,14 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
   (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
   http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
-- **Faz 13 sırada** (2026-12-11'de eklendi, kararlar ADR-0045'te). İlk iş
-  madde 0: ölçüm kümesini yeni sorgu türleriyle genişletip kod değişmeden
-  bugünkü sayıları almak. Sonra `get_note` parçaları, ikinci tur, trigram;
-  her biri ölçüm tablosuna önce/sonra satırı ekler. Yazım düzeltmesi bu
-  fazdan çıktı.
+- **Faz 13: madde 0 bitti** (ADR-0045 §6). Küme 28 not / 51 sorgu, her
+  tür kendi satırında; `scripts/measure-recall.sh` URL'siz de koşuyor (yalnız
+  tam metin). Bulgular: model varken yeni türlerin hepsi bulunuyor
+  (`kilitlen` hariç), yani madde 2 ve 4 yalnızca modelsiz depoya yarar;
+  hibrit, kelime paylaşan yok-konu sorgularına 8 not döndürüyor (kod
+  değişmeden). **Karar bekliyor:** kabul ölçütündeki "yok-konu her satırda
+  0" hibrit için bugün zaten tutmuyor. Sonra `get_note` parçaları, ikinci
+  tur, trigram.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;

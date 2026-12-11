@@ -252,7 +252,13 @@ karakter, devamı `offset` / `length` (rune) ile. Trigram iki tarafta da
 katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
 üzerinde); IMMUTABLE sarmalayıcı reddedildi. Telefon kapsam dışı.
 
-- [ ] **0. Ölçüm kümesini genişlet, bugünkü sayıları al** (kod değişmeden).
+- [x] **0. Ölçüm kümesini genişlet, bugünkü sayıları al** (kod değişmeden).
+      2026-12-11: 3 not, 24 sorgu, her tür kendi satırında; tablo ADR-0045
+      §6'da. Sapma: "bir–iki harf uzak" yok-konu türü eklenmedi (yazım
+      düzeltmesi çıktı). Bulgu: hibrit, kelime paylaşan 7 yok-konu
+      sorgusundan 6'sına toplam 8 not döndürüyor — kod değişmeden önce;
+      kabul ölçütünün bu satır için anlamı karar bekliyor.
+      Özgün metin:
       `core/recall/testdata/recall.json`'a: yazım hatası, kelime parçası,
       tanımlayıcı / yol (`EVOMEM_TELEGRAM_SECRET` ← "telegram secret"), bir
       kelimesi notta olmayan çok kelimeli sorgu. Yok-konu sorgularına iki tür:
