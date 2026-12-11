@@ -414,7 +414,10 @@ here on the next sync, every time (ADR-0033).
 
 ## Searching by meaning
 
-`GET /notes?q=` and the MCP tool `search_notes` search by words. With
+`GET /notes?q=` and the MCP tool `search_notes` search by words: every word,
+or, when no note holds every one, all but one of three to eight words, with
+the hit marked `"partial": true`
+([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §1). With
 `EVOMEM_EMBEDDING_URL` set they search by meaning as well, and merge the two
 rankings by reciprocal rank fusion
 ([ADR-0043](adr/0043-semantic-search-beside-full-text.md)):

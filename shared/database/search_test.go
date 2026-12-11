@@ -450,11 +450,14 @@ func TestSearchTerms(t *testing.T) {
 // step is about, and a shape that drifts is a query that stops using its
 // index or stops meaning AND.
 func TestTheTwoQueryLanguages(t *testing.T) {
-	terms := []string{"iki", "kelime"}
+	terms := [][]string{{"iki", "kelime"}}
 
-	sqlite, _ := sqliteSearch(terms, SearchQuery{})
+	sqlite, sqliteArgs := sqliteSearch(terms, SearchQuery{})
 	if !strings.Contains(sqlite, "notes_fts MATCH ?") {
 		t.Errorf("the FTS5 query lost its MATCH:\n%s", sqlite)
+	}
+	if sqliteArgs[3] != `("iki" AND "kelime")` {
+		t.Errorf("FTS5 terms are not ANDed: %q", sqliteArgs[3])
 	}
 
 	postgres, args := postgresSearch(terms, SearchQuery{})
@@ -466,15 +469,29 @@ func TestTheTwoQueryLanguages(t *testing.T) {
 	if !strings.Contains(postgres, "to_tsvector('evomem', n.content) @@") {
 		t.Errorf("the PostgreSQL query would not use its index:\n%s", postgres)
 	}
-	if args[1] != "iki & kelime" {
+	if args[1] != "(iki & kelime)" {
 		t.Errorf("terms are not ANDed: %q", args[1])
 	}
 
 	withPrefix, prefixArgs := postgresSearch(terms, SearchQuery{Prefix: true})
-	if prefixArgs[1] != "iki & kelime:*" {
+	if prefixArgs[1] != "(iki & kelime:*)" {
 		t.Errorf("prefix marks the wrong thing: %q", prefixArgs[1])
 	}
 	_ = withPrefix
+
+	// The fallback's groups: each ANDed, joined by OR.
+	groups := allButOne([]string{"bir", "iki", "üç"})
+	_, sqliteArgs = sqliteSearch(groups, SearchQuery{})
+	if want := `("iki" AND "üç") OR ("bir" AND "üç") OR ("bir" AND "iki")`; sqliteArgs[3] != want {
+		t.Errorf("FTS5 fallback is %q, want %q", sqliteArgs[3], want)
+	}
+	_, args = postgresSearch(groups, SearchQuery{})
+	if want := "(iki & üç) | (bir & üç) | (bir & iki)"; args[1] != want {
+		t.Errorf("tsquery fallback is %q, want %q", args[1], want)
+	}
+	if allButOne([]string{"Kahve", "kahve", "falı"}) != nil {
+		t.Error("a repeated word counted twice toward the three a fallback needs")
+	}
 }
 
 // A store from before the fold has an index of the content as written and
@@ -526,5 +543,136 @@ func TestAnOlderStoreIsReindexedFolded(t *testing.T) {
 	}
 	if hits, _ := db.Search(ctx, SearchQuery{Text: "siginak"}); len(hits) != 1 {
 		t.Fatalf("a note written after the upgrade is not folded")
+	}
+}
+
+// When no note holds every word, a note that holds all but one is the next
+// best answer, and it is marked as that (ADR-0045 §1). A note holding fewer
+// is not: one shared word is how a search about nothing finds something.
+func TestSearchFallsBackToAllButOneWord(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+
+	if err := db.CreateBatch(ctx, []*models.Note{
+		newNote("evomem", "telegram webhook secret must match the setting"),
+		newNote("evomem", "the telegram tunnel has to be running"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	hits, err := db.Search(ctx, SearchQuery{Text: "telegram webhook secret mismatch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 {
+		t.Fatalf("got %d hits, want the one note missing one word", len(hits))
+	}
+	if !strings.Contains(hits[0].Note.Content, "webhook secret") {
+		t.Errorf("the wrong note: %q", hits[0].Note.Content)
+	}
+	if !hits[0].Partial {
+		t.Error("a note missing a word is not marked partial")
+	}
+}
+
+// Two words less one is one word, which is any note sharing a word.
+func TestSearchFallbackNeedsThreeWords(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+
+	if err := db.CreateBatch(ctx, []*models.Note{newNote("evomem", "ofise yeni kahve makinesi geldi")}); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := db.Search(ctx, SearchQuery{Text: "kahve falı"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 0 {
+		t.Errorf("a two-word query fell back to one word: %d hits", len(hits))
+	}
+}
+
+// The fallback is for when nothing matches. A full match is never mixed with
+// partial ones, and is not marked.
+func TestSearchFullMatchesComeAlone(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+
+	if err := db.CreateBatch(ctx, []*models.Note{
+		newNote("evomem", "sqlite wal checkpoint"),
+		newNote("evomem", "sqlite wal mode"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := db.Search(ctx, SearchQuery{Text: "sqlite wal checkpoint"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].Partial {
+		t.Fatalf("got %d hits (partial %v), want the one full match", len(hits), len(hits) > 0 && hits[0].Partial)
+	}
+
+	// A page past the full matches is empty, not a page of partial ones.
+	hits, err = db.Search(ctx, SearchQuery{Text: "sqlite wal checkpoint", Offset: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 0 {
+		t.Errorf("the second page of a search with one full match has %d hits", len(hits))
+	}
+}
+
+// A partial search pages like any other.
+func TestSearchFallbackPages(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+
+	var notes []*models.Note
+	for i := 0; i < 5; i++ {
+		notes = append(notes, newNote("evomem", "ortak kelime burada"))
+	}
+	if err := db.CreateBatch(ctx, notes); err != nil {
+		t.Fatal(err)
+	}
+	first, err := db.Search(ctx, SearchQuery{Text: "ortak kelime yok", Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := db.Search(ctx, SearchQuery{Text: "ortak kelime yok", Limit: 3, Offset: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 3 || len(second) != 2 {
+		t.Fatalf("pages are %d and %d long, want 3 and 2", len(first), len(second))
+	}
+	for _, h := range append(first, second...) {
+		if !h.Partial {
+			t.Error("a hit on a partial page is not marked partial")
+		}
+	}
+}
+
+// Search as you type and a query of many words do not fall back: half a word
+// is not missing, and a long query would mean a long expression.
+func TestSearchFallbackIsNotForPrefixOrLongQueries(t *testing.T) {
+	db := openTemp(t)
+	ctx := context.Background()
+
+	if err := db.CreateBatch(ctx, []*models.Note{
+		newNote("evomem", "bir iki üç dört beş altı yedi sekiz"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []SearchQuery{
+		{Text: "bir iki yok", Prefix: true},
+		{Text: "bir iki üç dört beş altı yedi sekiz dokuz"},
+	} {
+		hits, err := db.Search(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hits) != 0 {
+			t.Errorf("%+v fell back: %d hits", q, len(hits))
+		}
 	}
 }

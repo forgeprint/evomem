@@ -81,7 +81,7 @@ func (s *Server) listTools() map[string]any {
 			"title":       "Search memory",
 			"description": "Search every note by words in its content and, when the server has an embedding model configured, by meaning too: a note can then match with no word in common, such as a translation or another form of the word. Returns the matching stretch of each note (the start of it, for a match by meaning), and the note's id for `get_note` when the content was cut.",
 			"inputSchema": object(map[string]any{
-				"query":       str("What to look for. A match by words needs all of them in the note; a match by meaning does not. This is not a query language: operators and punctuation are ignored."),
+				"query":       str("What to look for. A match by words needs all of them in the note; when no note has them all, notes missing one of three to eight words come back marked partial. A match by meaning needs no shared word. This is not a query language: operators and punctuation are ignored."),
 				"project_id":  str("Narrow to one project. Omit to search everything; `list_projects` says what projects exist."),
 				"source_type": str("Narrow to one source, such as telegram, jira, shortcut, audio, markdown or manual."),
 				"prefix":      map[string]any{"type": "boolean", "description": "Match the last word as a prefix. For a word the user has not finished typing."},
@@ -290,6 +290,10 @@ type noteView struct {
 	Truncated  bool   `json:"truncated,omitempty"`
 	Snippet    string `json:"snippet,omitempty"`
 
+	// Partial says a search hit holds all but one of the words: no note
+	// held every one (ADR-0045 §1).
+	Partial bool `json:"partial,omitempty"`
+
 	// For get_note, when the note is longer than one piece: how long it
 	// is, where this piece starts, and where the next does. All three are
 	// in characters (runes), as offset and length are.
@@ -416,6 +420,7 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 	for _, h := range hits {
 		v := viewOf(h.Note)
 		v.Snippet = h.Snippet
+		v.Partial = h.Partial
 		views = append(views, v)
 	}
 
@@ -428,10 +433,21 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d note(s) matching %q.\n", len(views), args.Query)
+	partial := false
+	for _, v := range views {
+		partial = partial || v.Partial
+	}
+	if partial {
+		fmt.Fprintf(&b, "No note holds every word of %q. %d note(s) found; those marked hold all but one.\n", args.Query, len(views))
+	} else {
+		fmt.Fprintf(&b, "%d note(s) matching %q.\n", len(views), args.Query)
+	}
 	for _, v := range views {
 		fmt.Fprintf(&b, "\n%s  %s  %s  %s\n  %s\n",
 			v.ID, v.ProjectID, v.SourceType, v.CreatedAt, v.Snippet)
+		if v.Partial {
+			b.WriteString("  (holds all but one of the words)\n")
+		}
 		if v.Tainted {
 			b.WriteString(taintWarning(v.Origin))
 		}

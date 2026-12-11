@@ -276,7 +276,10 @@ katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
       bugünkü gibi; üstü ilk parçayı, toplam uzunluğu ve sıradaki `offset`'i
       döndürür; `get_note` `offset` ve `length` alır (rune). `search_notes` /
       `get_project_context` (2.000 karakter) değişmez. `docs/mcp.md`.
-- [ ] **2. "Herhangi bir kelime" ikinci turu.** Bütün kelimeleri isteyen
+- [x] **2. İkinci tur.** 2026-12-11. Sapma: "herhangi bir kelime" ölçüldü,
+      kelime paylaşan yok-konu sorgularına 6 not ekledi → çıkmadı. Yerine
+      "biri hariç hepsi", 3–8 farklı kelime; fazla-kelime satırı 0 → 1.0,
+      yok-konu 0 → 0, hibrit 8 → 8 (ADR-0045 §1, §7). Özgün metin: Bütün kelimeleri isteyen
       arama (`search.go:155`) boş dönerse aynı terimlerle OR; sıra yine bm25 /
       `ts_rank_cd`. İki arka uçta test.
 - [ ] ~~3. Yazım düzeltmesi~~ — bu fazdan çıktı (ADR-0045 §1): PostgreSQL'de

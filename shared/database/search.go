@@ -41,6 +41,12 @@ type SearchHit struct {
 	// negated: SQLite returns a smaller-is-better figure, and a caller
 	// comparing two hits should not have to remember that.
 	Score float64 `json:"score"`
+
+	// Partial says the note holds all but one of the words: no note held
+	// every one, and this is the next best answer (ADR-0045 §1). A reader
+	// has to be told, because "these notes match" and "these notes hold
+	// most of what you asked" are different answers.
+	Partial bool `json:"partial,omitempty"`
 }
 
 // How a snippet marks the matched terms. Square brackets rather than HTML,
@@ -54,9 +60,22 @@ const (
 	// about a line and a half: enough to judge a hit, short enough that
 	// twenty of them still fit in a prompt.
 	snippetTokens = 32
+
+	// A search falls back to all but one word only between these many
+	// words. Below three, all but one is one word, and a note sharing one
+	// ordinary word is how a search about nothing finds something
+	// (ADR-0045 §6). Above eight, the expression — one group per word
+	// left out — grows for little: a query that long is a sentence, and
+	// the model is the better searcher for it.
+	minFallbackTerms = 3
+	maxFallbackTerms = 8
 )
 
 // Search runs a full-text query over the notes, best match first.
+//
+// Every word has to be in a note. When no note holds every one, a query of
+// three to eight words is asked again for the notes that hold all but one,
+// and those hits are marked Partial (ADR-0045 §1).
 func (d *DB) Search(ctx context.Context, q SearchQuery) ([]SearchHit, error) {
 	terms := searchTerms(q.Text)
 	if len(terms) == 0 {
@@ -66,12 +85,68 @@ func (d *DB) Search(ctx context.Context, q SearchQuery) ([]SearchHit, error) {
 		return nil, nil
 	}
 
+	all := [][]string{terms}
+	hits, err := d.search(ctx, all, q)
+	if err != nil || len(hits) > 0 {
+		return hits, err
+	}
+	groups := allButOne(terms)
+	if q.Prefix || groups == nil {
+		return nil, nil
+	}
+	if q.Offset > 0 {
+		// An empty page past the full matches is not the same as no
+		// full match at all.
+		first := q
+		first.Offset, first.Limit = 0, 1
+		if any, err := d.search(ctx, all, first); err != nil || len(any) > 0 {
+			return nil, err
+		}
+	}
+
+	hits, err = d.search(ctx, groups, q)
+	for i := range hits {
+		hits[i].Partial = true
+	}
+	return hits, err
+}
+
+// allButOne is every way to leave one of the words out, or nil when the
+// query is too short or too long to fall back. Words are compared without
+// case, so "Kahve kahve falı" is two words and does not fall back to one.
+func allButOne(terms []string) [][]string {
+	seen := map[string]bool{}
+	var distinct []string
+	for _, term := range terms {
+		key := strings.ToLower(term)
+		if !seen[key] {
+			seen[key] = true
+			distinct = append(distinct, term)
+		}
+	}
+	if len(distinct) < minFallbackTerms || len(distinct) > maxFallbackTerms {
+		return nil
+	}
+	groups := make([][]string, len(distinct))
+	for out := range distinct {
+		for i, term := range distinct {
+			if i != out {
+				groups[out] = append(groups[out], term)
+			}
+		}
+	}
+	return groups
+}
+
+// search runs one query. A note matches when it holds every word of any one
+// of the groups.
+func (d *DB) search(ctx context.Context, groups [][]string, q SearchQuery) ([]SearchHit, error) {
 	var query string
 	var args []any
 	if d.read.dialect == dialectPostgres {
-		query, args = postgresSearch(terms, q)
+		query, args = postgresSearch(groups, q)
 	} else {
-		query, args = sqliteSearch(terms, q)
+		query, args = sqliteSearch(groups, q)
 	}
 
 	rows, err := d.read.QueryContext(ctx, query, args...)
@@ -152,17 +227,21 @@ func searchTerms(text string) []string {
 
 // sqliteSearch builds the FTS5 query (ADR-0005).
 //
-// Terms are double-quoted and joined by FTS5's implicit AND, so all of them
-// have to appear.
-func sqliteSearch(terms []string, q SearchQuery) (string, []any) {
-	quoted := make([]string, len(terms))
-	for i, term := range terms {
-		quoted[i] = `"` + term + `"`
-	}
-	if q.Prefix {
-		// Only the last term: the earlier ones are words the user
-		// finished typing.
-		quoted[len(quoted)-1] += `*`
+// Terms are double-quoted and joined by AND, so all of them have to appear;
+// groups are parenthesised and joined by OR.
+func sqliteSearch(groups [][]string, q SearchQuery) (string, []any) {
+	ors := make([]string, len(groups))
+	for g, terms := range groups {
+		quoted := make([]string, len(terms))
+		for i, term := range terms {
+			quoted[i] = `"` + term + `"`
+		}
+		if q.Prefix {
+			// Only the last term: the earlier ones are words the
+			// user finished typing.
+			quoted[len(quoted)-1] += `*`
+		}
+		ors[g] = "(" + strings.Join(quoted, " AND ") + ")"
 	}
 
 	query := `
@@ -171,7 +250,7 @@ func sqliteSearch(terms []string, q SearchQuery) (string, []any) {
 		FROM notes_fts
 		JOIN notes n ON n.rowid = notes_fts.rowid
 		WHERE notes_fts MATCH ?`
-	args := []any{SnippetOpen, SnippetClose, snippetTokens, strings.Join(quoted, " ")}
+	args := []any{SnippetOpen, SnippetClose, snippetTokens, strings.Join(ors, " OR ")}
 
 	query, args = narrow(query, args, q)
 	query += ` ORDER BY bm25(notes_fts), n.created_at DESC LIMIT ? OFFSET ?`
@@ -180,18 +259,24 @@ func sqliteSearch(terms []string, q SearchQuery) (string, []any) {
 
 // postgresSearch builds the tsquery (ADR-0028).
 //
-// `&` is to_tsquery's AND, so this matches FTS5's implicit one: all the terms
-// have to appear. `:*` is its prefix marker.
+// `&` is to_tsquery's AND and `|` its OR, so this matches the FTS5
+// expression: all the terms of a group have to appear. `:*` is its prefix
+// marker.
 //
 // The configuration is named in every call rather than left to
 // default_text_search_config, because the GIN index was built over
 // `to_tsvector('evomem', content)` and an index is only used when the
 // expression matches exactly.
-func postgresSearch(terms []string, q SearchQuery) (string, []any) {
-	joined := strings.Join(terms, " & ")
-	if q.Prefix {
-		joined += ":*"
+func postgresSearch(groups [][]string, q SearchQuery) (string, []any) {
+	ors := make([]string, len(groups))
+	for g, terms := range groups {
+		ors[g] = strings.Join(terms, " & ")
+		if q.Prefix {
+			ors[g] += ":*"
+		}
+		ors[g] = "(" + ors[g] + ")"
 	}
+	joined := strings.Join(ors, " | ")
 
 	// MinWords=1 so a one-word note still produces a headline, and
 	// HighlightAll=false so a long note is cut rather than returned whole.

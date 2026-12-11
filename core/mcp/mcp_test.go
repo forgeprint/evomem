@@ -569,6 +569,32 @@ func TestSearchNotes(t *testing.T) {
 	}
 }
 
+// A note that holds all but one of the words is a different answer from a
+// match, and a model has to be able to tell which it got (ADR-0045 §1).
+func TestSearchNotesSaysWhenAHitIsPartial(t *testing.T) {
+	s, db := newTestServer(t)
+	id := addNote(t, db, "evomem", "telegram webhook secret must match the setting", models.SourceManual)
+
+	result, _ := callTool(t, s, "search_notes", `{"query":"telegram webhook secret mismatch"}`)
+	text := toolText(t, result)
+	if !strings.Contains(text, id) {
+		t.Fatalf("the partial hit is missing: %s", text)
+	}
+	if !strings.Contains(text, "No note holds every word") || !strings.Contains(text, "all but one") {
+		t.Errorf("the text does not say the hit is partial: %s", text)
+	}
+	hit := result["structuredContent"].([]any)[0].(map[string]any)
+	if hit["partial"] != true {
+		t.Errorf("partial = %v, want true", hit["partial"])
+	}
+
+	// A full match says nothing of the kind.
+	result, _ = callTool(t, s, "search_notes", `{"query":"telegram webhook secret"}`)
+	if text := toolText(t, result); strings.Contains(text, "all but one") {
+		t.Errorf("a full match is described as partial: %s", text)
+	}
+}
+
 func TestSearchNotesFilters(t *testing.T) {
 	s, db := newTestServer(t)
 	addNote(t, db, "evomem", "migration failed", models.SourceManual)

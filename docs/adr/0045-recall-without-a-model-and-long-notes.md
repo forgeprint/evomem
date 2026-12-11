@@ -37,11 +37,21 @@ The user chose each of these on 2026-12-11.
 
 ### 1. An empty answer stays meaningful
 
-When no note holds every word, search runs a second pass that accepts a note
-holding any of them.
+When no note holds every word, search runs a second pass. A query of three
+to eight distinct words accepts a note that holds **all but one** of them;
+its hits are marked `partial`.
+
+This is narrower than "any of them", the form first chosen. Measured on §6's
+fixture with full text, "any of them" lifted ADR-0043's set from 0.087 to
+0.217. It also answered the four absent topics that share a word with **6
+notes**, so by the rule below it could not ship. "All but one" needs at
+least two words in common, and a two-word query does not fall back at all.
+§7 has its rows. Above eight words the expression grows (one group per word
+left out), and a query that long is a sentence the model searches better.
 
 - **The answer says it is a fallback.** An agent must be able to tell "these
-  notes hold some of your words" from "these notes match".
+  notes hold most of your words" from "these notes match". A full match is
+  never mixed with partial ones.
 - **No item adds a hit to a query about a topic no note covers.** The
   fixture gains absent-topic queries that share one ordinary word with a
   note; without them the second pass would meet this vacuously. The bar is
@@ -152,6 +162,22 @@ What this says:
   0.30). It is listed as its own item in `docs/plan.md`.
 - **Not added:** absent topics that are one or two letters from a real
   word. They were for the spelling correction, which §1 took out.
+
+### 7. Measured, item by item
+
+Same fixture and setup as §6. Only rows that moved are shown; every other
+row is as in §6.
+
+| item | row | full text before → after | hybrid before → after |
+| - | - | - | - |
+| 2, "any of the words" (not shipped) | ADR-0043's set | 0.087 → 0.217 | — |
+| | identifier / path / typo / extra word | 0.600 / 0.750 / 0 / 0 → 1.000 each | — |
+| | absent, sharing a word | 0 → **6 hits** | — |
+| 2, "all but one" (shipped) | a word in no note | 0.000 → 1.000 | 1.000 → 1.000 |
+| | absent, both kinds | 0 → 0 | 8 → 8 hits |
+
+The "any of the words" row was measured with full text only, on a
+throwaway change, and kept for the record.
 
 ## Consequences
 
