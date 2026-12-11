@@ -4751,3 +4751,9 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 - Sızıntı giderilmedi, yalnızca işaretlendi. Bir yeniden sıralayıcı (ikinci
   model) kendi kararı olur.
 - Faz 9'un kalanı ve Faz 10–12 kullanıcı kararıyla başlıyor.
+- #32'nin `flutter` kontrolü kırmızıydı: #32'den değil, `main`'den. #29
+  `very_good_analysis`'i 11.1.0'a çıkardı, o Dart ^3.14 istiyor; CI Flutter
+  3.47.5 / Dart 3.13.4'e sabitli, `pub get` düşüyor (1d326dc, 0f8a369 de
+  kırmızı). `main`'den ayrı dalda geri alındı, PR #34; yerelde pub get,
+  format, analyze ve 215 test geçti. Yerel SDK `test_api`'yi 0.7.12'ye
+  çözüyor (kilit 0.7.14) — yerel araç farkı, kilide işlenmedi.

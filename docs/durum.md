@@ -8,7 +8,10 @@ Son güncelleme: 2026-12-11 · Sürüm: **v0.1.1 yayında**
 `main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
 (1d326dc). **Faz 13'ün kod işleri bitti**: PR #32 (`recall-without-model`),
 ADR-0045. Üstüne **anlam tabanı** işi: PR #33 (`meaning-only-hits`, #32'nin
-üstünde), ADR-0046. İkisi de birleşmeyi bekliyor. Yerel Flutter
+üstünde), ADR-0046. İkisi de birleşmeyi bekliyor; `flutter` kontrolü
+`main`'de #29'dan beri kırmızı (very_good_analysis 11.1.0 Dart ^3.14
+istiyor, CI 3.13.4'e sabitli). **PR #34** onu 11.0.0'a geri alıyor; önce o
+birleşmeli. Yerel Flutter
 SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 çözemiyor; mobil kontrolleri GitHub CI koşuyor.
 
