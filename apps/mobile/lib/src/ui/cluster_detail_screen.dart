@@ -4,7 +4,7 @@ import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/rules/note.dart';
 import 'package:evomem_mobile/src/ui/back_to.dart';
 import 'package:evomem_mobile/src/ui/clusters_screen.dart'
-    show explainClusterProblem;
+    show OfflineCopy, explainClusterProblem;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,8 +26,14 @@ class ClusterDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
-  late Future<ClusterDetail> _detail;
+  late Future<Fetched<ClusterDetail>> _detail;
   bool _busy = false;
+
+  /// Whether what is shown is the kept copy, which cannot be changed.
+  bool _isCopy = false;
+
+  /// Whether a change may be asked for now.
+  bool get _canChange => !_busy && !_isCopy;
 
   @override
   void initState() {
@@ -35,9 +41,11 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
     _detail = _load();
   }
 
-  Future<ClusterDetail> _load() async {
+  Future<Fetched<ClusterDetail>> _load() async {
     final service = await ref.read(clusterServiceProvider.future);
-    return await service.get(widget.clusterId);
+    final fetched = await service.getKept(widget.clusterId);
+    if (mounted) setState(() => _isCopy = fetched.isCopy);
+    return fetched;
   }
 
   void _say(String message) {
@@ -59,7 +67,7 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
       final service = await ref.read(clusterServiceProvider.future);
       final changed = await act(service);
       if (!mounted) return;
-      setState(() => _detail = Future.value(changed));
+      setState(() => _detail = Future.value(Fetched(changed)));
       // The list behind this screen holds names and sizes, both of which
       // may have just moved.
       ref.invalidate(clustersProvider);
@@ -75,7 +83,7 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
   }
 
   Future<void> _rename() async {
-    final current = await _detail;
+    final current = (await _detail).value;
     if (!mounted) return;
 
     final name = TextEditingController(text: current.cluster.name);
@@ -190,12 +198,12 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
           IconButton(
             tooltip: 'Rename',
             icon: const Icon(Icons.edit_outlined),
-            onPressed: _busy ? null : _rename,
+            onPressed: _canChange ? _rename : null,
           ),
           IconButton(
             tooltip: 'Delete this group',
             icon: const Icon(Icons.delete_outline),
-            onPressed: _busy ? null : _delete,
+            onPressed: _canChange ? _delete : null,
           ),
           IconButton(
             tooltip: 'Reload',
@@ -204,7 +212,7 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<ClusterDetail>(
+      body: FutureBuilder<Fetched<ClusterDetail>>(
         future: _detail,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -225,9 +233,11 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
             );
           }
 
-          final detail = snapshot.data!;
+          final fetched = snapshot.data!;
+          final detail = fetched.value;
           return ListView(
             children: [
+              if (fetched.savedAt case final savedAt?) OfflineCopy(savedAt),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -253,7 +263,7 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
               for (final note in detail.notes)
                 _GroupedNote(
                   note: note,
-                  onRemove: _busy ? null : () => _remove(note),
+                  onRemove: _canChange ? () => _remove(note) : null,
                 ),
             ],
           );

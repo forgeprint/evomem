@@ -4853,3 +4853,19 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   Düzeltme: değerler boş (boş sır = uç nokta kapalı, ADR-0010), açıklama
   eklendi. Bu şablonla kurulmuş bir sunucu varsa sırları değiştirilmeli.
 - Açık: v0.2.0 etiketi [SEN]; GHCR paketini public yapmak [SEN].
+
+## 2026-12-12 — Faz 10 tamam: kümelerin salt okunur kopyası (ADR-0049)
+
+- `ClusterService.listKept/getKept`: sunucu yanıt verirse yanıtı
+  `cluster_cache`'e (telefon şeması 7, eklemeli) yazar; **hiç yanıt yoksa**
+  (bağlantı yok/zaman aşımı → `ClusterFailure.noAnswer`) kopyayı tarihiyle
+  döndürür. 401/500 gibi bir ret kopyayla örtülmez. Anahtar = sunucu adresi
+  + yol (başka sunucunun ya da projenin kopyası gösterilmez). Düzenleme
+  yanıtı kopyayı günceller, silme unutur.
+- Ekranlar: "Offline: …" uyarısı + zaman; Rename/Delete/Take out kapalı.
+- Testler: 7 servis/disk testi, 2 widget testi, v3→v7 göç testi; 4 mutasyon
+  yakalandı. 225 Flutter testi geçiyor.
+- Bedeller ADR'de: üçüncü taraf metin telefonda kalıcı, kopya eskiyebilir,
+  hiç açılmamış grubun ayrıntısı yok, süre dolumu yok.
+- Plan: çakışma kuralı ve çekme sınırı kutuları gerekçesiyle üstü çizildi.
+- Açık: gerçek telefonda uçak modunda deneme [SEN].
