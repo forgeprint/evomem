@@ -11,18 +11,27 @@
     </array>
     <key>EnvironmentVariables</key>
     <dict>
+        <!-- The values are the secrets themselves, not paths to files that
+             hold them: evomem reads none of these from a file. Each is
+             empty here, and an empty secret means its endpoint is not
+             served (ADR-0010). Fill in the ones you use. -->
         <key>EVOMEM_DB</key>
         <string>/Users/USERNAME/.evomem/evomem.db</string>
+        <key>EVOMEM_API_TOKEN</key>
+        <string></string>
         <key>EVOMEM_TELEGRAM_SECRET</key>
-        <string>/Users/USERNAME/.evomem/telegram_secret</string>
+        <string></string>
         <key>EVOMEM_TELEGRAM_PROJECT</key>
         <string>default</string>
         <key>EVOMEM_JIRA_SECRET</key>
-        <string>/Users/USERNAME/.evomem/jira_secret</string>
+        <string></string>
         <key>EVOMEM_JIRA_PROJECT</key>
         <string></string>
-        <key>EVOMEM_INGEST_TOKEN</key>
-        <string>/Users/USERNAME/.evomem/ingest_token</string>
+        <!-- Request lines in a file that keeps itself to 10 MB plus one
+             older (ADR-0048). StandardErrorPath below is opened once by
+             launchd and nothing trims it. -->
+        <key>EVOMEM_ACCESS_LOG</key>
+        <string>/Users/USERNAME/.evomem/access.log</string>
     </dict>
     <key>RunAtLoad</key>
     <true/>

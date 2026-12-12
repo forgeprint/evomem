@@ -54,6 +54,7 @@ paragraph, because the list is what the process actually serves.
 | `EVOMEM_TELEGRAM_SECRET` + `EVOMEM_TELEGRAM_PROJECT` | `POST /telegram/webhook` |
 | `EVOMEM_JIRA_SECRET` | `POST /jira/webhook` |
 | `EVOMEM_JIRA_PROJECT` | overrides the issue's own project key (normally unset) |
+| `EVOMEM_ACCESS_LOG` | where the line per request goes: unset is stderr, `off` is nowhere, a path is a file of its own that moves aside to `.1` past 10 MB ([ADR-0048](adr/0048-operating-it.md)) |
 | `EVOMEM_ADDR` | where to listen |
 | `EVOMEM_DB` | the store |
 

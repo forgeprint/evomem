@@ -11,8 +11,21 @@
 
 name: evomem
 
+# What every service logs to, and how much of it is kept (ADR-0048). The
+# server writes a line per request (ADR-0035), and Docker's json-file driver
+# keeps a container's log unbounded unless told otherwise: max-size
+# "Defaults to -1 (unlimited)" (docs.docker.com/engine/logging/drivers/
+# json-file, read 2026-12-12). Three files of 10 MB is a few hundred thousand
+# request lines, and the oldest goes first.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
+    logging: *logging
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -35,6 +48,7 @@ services:
       retries: 20
 
   server:
+    logging: *logging
     build:
       context: .
       dockerfile: docker/Dockerfile.server
@@ -99,6 +113,7 @@ services:
   # evomem already speaks — "OpenAI-compatible" is the wire format, not a
   # vendor. Nothing leaves this machine and nothing is billed.
   whisper:
+    logging: *logging
     image: hwdsl2/whisper-server:latest
     restart: unless-stopped
     environment:
@@ -144,6 +159,7 @@ services:
   # requests answer 404 and the worker in evomem tries again a minute later;
   # search is by words alone meanwhile.
   embedder:
+    logging: *logging
     image: ollama/ollama:latest
     restart: unless-stopped
     environment:
@@ -162,6 +178,7 @@ services:
     # Deliberately no `ports`, for the same reason as whisper.
 
   web:
+    logging: *logging
     build:
       context: .
       dockerfile: docker/Dockerfile.web

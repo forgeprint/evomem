@@ -30,7 +30,7 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 7 MCP erişimi | kod işleri tamam (ADR-0041, ADR-0042); gerçek istemciyle deneme [SEN] |
 | 8 Geri çağırma kalitesi | tamam; gerçek modelle ölçüldü (ADR-0043) |
 | 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, PR #35; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
-| 12 İşletim | Başladı (dal `phase-12-ops`): `-race` yarışı düzeltildi; ADR, CI, yedek, GHCR, kurulum betiği açık |
+| 12 İşletim | Tamam (ADR-0048, dal `phase-12-ops`): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
 | 10 Küme sync | karar bekliyor |
 | 11 Mobil ürünleşme | karar bekliyor |
 | 12 İşletme ve dağıtım | karar bekliyor |

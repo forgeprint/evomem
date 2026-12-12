@@ -242,11 +242,20 @@ nerede yayınlanacağı.
 **Karar verildi (2026-12-12, kullanıcı):** CI'a **yalnız `-race`**
 (staticcheck yok); imaj **GHCR**'da. Homebrew/betik sorulmadı: varsayılan
 depodaki bir kurulum betiği (tap ayrı bir herkese açık depo ister).
-- [ ] PostgreSQL yedeği ve geri yükleme tarifi (`docs/docker.md`: "no backup")
-- [ ] Erişim logunun dönmesi (ADR-0035'in sınırı)
-- [ ] PostgreSQL testlerinin CI'da koşması
-- [ ] Yayınlanmış Docker imajı; kurulum yolu (Homebrew ya da betik)
-- [ ] v0.2.0
+- [x] PostgreSQL yedeği ve geri yükleme tarifi — 2026-12-12, `docs/docker.md`
+      (ADR-0048 §4). Geçici konteynerde iki kez denendi; kayıtların kopyası
+      denenmedi
+- [x] Erişim logunun dönmesi — 2026-12-12 (ADR-0048 §3): compose'da
+      json-file 10m×3; launchd için `EVOMEM_ACCESS_LOG=<yol>` süreç içinde
+      10 MB'da `.1`'e döner (newsyslog açık dosyayı döndüremez); journald kendi
+- [x] PostgreSQL testlerinin CI'da koşması — 2026-12-12, ayrı `postgres` işi;
+      ayrıca ayrı `race` işi (ADR-0048 §1–2). `ci.sh` çevrimdışı kaldı
+- [x] Yayınlanmış Docker imajı; kurulum yolu — 2026-12-12: `image.yml`
+      (GHCR, amd64+arm64, etikette; **hiç koşmadı**, ilk etiket sınar),
+      `scripts/install.sh` (SHA256SUMS kontrolü; v0.1.1 ile gerçek denendi).
+      Paket ilk yayında private başlar; public yapmak **[SEN]**
+- [ ] v0.2.0 — etiket **[SEN]**; #34 → #32 → #33 → #35 → Faz 12 PR'ı
+      birleşince
 
 ## Faz 13: Uzun notlar ve model olmadan geri çağırma
 2026-12-11'de eklendi. Kaynak: `mksglu/context-mode`'un (ELv2) arama ve

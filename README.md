@@ -96,6 +96,19 @@ evomem archive -dry-run    # what would be thinned out
 is a mirror. `evomem pull` and `evomem restore` bring the mirror's notes back.
 Archiving holds back anything not yet synced. See [docs/sync.md](docs/sync.md).
 
+## Installing
+
+On macOS or Linux, the latest published release, checked against its
+`SHA256SUMS`, into `~/.local/bin` (read the script first; it is short):
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/forgeprint/evomem/main/scripts/install.sh
+sh install.sh            # or: sh install.sh v0.2.0
+```
+
+The server is also an image, `ghcr.io/forgeprint/evomem`, for amd64 and arm64,
+published from a tag with a provenance attestation beside it (ADR-0048).
+
 ## Running it continuously
 
 ```sh
@@ -122,7 +135,10 @@ reports, confidently, that there are no notes. See
 ./scripts/ci.sh      # everything CI runs
 
 ./scripts/test-postgres.sh   # the sync transport and the store, on PostgreSQL
+./scripts/test-race.sh       # the tests under the race detector; needs cgo
 ```
+
+CI runs the last two as jobs of their own (ADR-0048).
 
 Go 1.26 or newer. Nothing else: dependencies are vendored, so a build needs no
 network and no module cache.
