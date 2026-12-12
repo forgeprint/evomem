@@ -107,6 +107,7 @@ type tally struct {
 	recallWords, recallBoth float64
 	mrrWords, mrrBoth       float64
 	hitsWords, hitsBoth     int
+	meaningOnly             int // of hitsBoth, found by meaning alone (ADR-0046)
 }
 
 // TestMeasureRecall compares full text with the hybrid on the fixture. The
@@ -225,13 +226,14 @@ func TestMeasureRecall(t *testing.T) {
 		}
 
 		if len(q.Want) == 0 {
-			hw := hits(t, words, q.Text, k)
+			hw, _ := hits(t, words, q.Text, k)
 			row.hitsWords += hw
 			hybrid := "-"
 			if both != nil {
 				absentSims = append(absentSims, bestOther)
-				hb := hits(t, both, q.Text, k)
+				hb, mo := hits(t, both, q.Text, k)
 				row.hitsBoth += hb
+				row.meaningOnly += mo
 				hybrid = fmt.Sprintf("%d hits", hb)
 			}
 			fmt.Fprintf(&report, "%-40s %-18s %-11s %-11s %-6s %s %s\n", q.Text, kind,
@@ -265,7 +267,7 @@ func TestMeasureRecall(t *testing.T) {
 		if isAbsent(kind) {
 			hybrid := "-"
 			if both != nil {
-				hybrid = fmt.Sprintf("%d hits", row.hitsBoth)
+				hybrid = fmt.Sprintf("%d hits, %d by meaning alone", row.hitsBoth, row.meaningOnly)
 			}
 			fmt.Fprintf(&report, "%-20s %3d  %-22s %s\n", kind, row.queries,
 				fmt.Sprintf("%d hits", row.hitsWords), hybrid)
@@ -313,13 +315,21 @@ func similarity(x float64) string {
 	return fmt.Sprintf("%6.3f", x)
 }
 
-func hits(t *testing.T, s *Searcher, text string, k int) int {
+// hits counts what a search returns, and how many of those were found by
+// meaning alone.
+func hits(t *testing.T, s *Searcher, text string, k int) (int, int) {
 	t.Helper()
 	h, err := s.Search(context.Background(), database.SearchQuery{Text: text, ProjectID: "fixture", Limit: k})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return len(h)
+	meaningOnly := 0
+	for _, x := range h {
+		if x.MeaningOnly {
+			meaningOnly++
+		}
+	}
+	return len(h), meaningOnly
 }
 
 func spread(xs []float64) string {

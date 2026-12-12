@@ -215,7 +215,10 @@ than failing it. A note has to be similar enough to count
 (`EVOMEM_EMBEDDING_MIN_SIMILARITY`, 0.25 by default), so that a search about
 something nobody wrote can still come back empty and mean "not in memory".
 That is likelier, not promised: in a large store an unrelated note can come
-close enough. See [api.md](api.md#searching-by-meaning) and
+close enough. A note that shares no word with the query is marked
+`meaning_only`, with its `similarity`, and the text says it may not be about
+the query ([ADR-0046](adr/0046-a-hit-found-by-meaning-alone-is-marked.md)).
+See [api.md](api.md#searching-by-meaning) and
 [ADR-0043](adr/0043-semantic-search-beside-full-text.md).
 
 `evomem mcp` on a laptop reads the same variable. The compose file's model is

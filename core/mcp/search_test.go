@@ -39,3 +39,41 @@ func TestSearchNotesUsesTheSearcherItWasGiven(t *testing.T) {
 		t.Fatalf("the hit is not in the answer:\n%s", text)
 	}
 }
+
+// A note found by meaning alone is a guess at the topic, not a match, and the
+// answer says so (ADR-0046).
+func TestSearchNotesSaysWhenAHitIsByMeaningAlone(t *testing.T) {
+	s, db := newTestServer(t)
+	ctx := context.Background()
+	coffee := &models.Note{ProjectID: "evomem", Content: "ofise kahve makinesi geldi", SourceType: models.SourceManual}
+	words := &models.Note{ProjectID: "evomem", Content: "kahve falı baktırdım", SourceType: models.SourceManual}
+	for _, n := range []*models.Note{coffee, words} {
+		if err := db.Create(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	s.SearchWith(&fixedSearch{hits: []database.SearchHit{
+		{Note: coffee, Snippet: "ofise kahve makinesi geldi", MeaningOnly: true, Similarity: 0.406},
+	}})
+	result, _ := callTool(t, s, "search_notes", `{"query":"kahve falı"}`)
+	text := toolText(t, result)
+	if strings.Contains(text, "matching") {
+		t.Errorf("a meaning-only answer is called matching:\n%s", text)
+	}
+	for _, want := range []string{"by meaning alone", "0.41", "may not be about it"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the answer does not say %q:\n%s", want, text)
+		}
+	}
+	structured := result["structuredContent"].([]any)[0].(map[string]any)
+	if structured["meaning_only"] != true || structured["similarity"] != 0.406 {
+		t.Errorf("structured hit %v", structured)
+	}
+
+	s.SearchWith(&fixedSearch{hits: []database.SearchHit{{Note: words, Snippet: "kahve falı baktırdım"}}})
+	result, _ = callTool(t, s, "search_notes", `{"query":"kahve falı"}`)
+	if text := toolText(t, result); strings.Contains(text, "by meaning alone") {
+		t.Errorf("a word match is called meaning-only:\n%s", text)
+	}
+}

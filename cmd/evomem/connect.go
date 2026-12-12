@@ -28,12 +28,12 @@ func secretKey() (database.SecretKey, error) {
 // every process on the machine (ADR-0010).
 func cmdConnect(args []string, out io.Writer, in io.Reader) error {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
-	add := fs.String("add", "", "add a source: jira, or a model key: model, anthropic")
+	add := fs.String("add", "", "add a source: jira, github, or a model key: model, anthropic")
 	remove := fs.String("remove", "", "forget a connection, and its token, by id")
 	project := fs.String("project", "", "the project pulled notes are filed under")
-	baseURL := fs.String("url", "", "the source's base address, e.g. https://you.atlassian.net")
+	baseURL := fs.String("url", "", "the source's base address, e.g. https://you.atlassian.net; GitHub defaults to api.github.com")
 	account := fs.String("account", "", "the account the token belongs to; Jira wants the email")
-	query := fs.String("query", "", "what to ask the source for; Jira takes JQL, a model takes its name")
+	query := fs.String("query", "", "what to ask the source for; Jira takes JQL, GitHub owner/repo, a model takes its name")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -71,6 +71,9 @@ func cmdConnect(args []string, out io.Writer, in io.Reader) error {
 			return err
 		}
 
+		if *add == connect.SourceGitHub && strings.TrimSpace(*baseURL) == "" {
+			*baseURL = connect.GitHubDefaultURL
+		}
 		conn := &database.Connection{
 			SourceType: *add,
 			ProjectID:  *project,
@@ -99,6 +102,7 @@ func cmdConnect(args []string, out io.Writer, in io.Reader) error {
 		fmt.Fprintln(out, "no sources connected")
 		fmt.Fprintln(out, "\nevomem connect -add jira -project <id> -url https://you.atlassian.net \\")
 		fmt.Fprintln(out, "  -account you@example.com -query 'project = EVO ORDER BY updated DESC'")
+		fmt.Fprintln(out, "evomem connect -add github -project <id> -query owner/repo")
 		return nil
 	}
 
@@ -156,9 +160,7 @@ func cmdPullSources(args []string, out io.Writer) error {
 		return fmt.Errorf("%w\n\nThe tokens are sealed with it; without it nothing can be pulled", err)
 	}
 
-	result, err := connect.Run(ctx, db, key, map[string]connect.Puller{
-		"jira": connect.NewJiraPuller(),
-	}, out)
+	result, err := connect.Run(ctx, db, key, connect.Pullers(), out)
 	if err != nil {
 		return err
 	}

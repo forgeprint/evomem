@@ -1,6 +1,6 @@
 # ADR-0011: pgx is the second dependency
 
-**Status:** accepted · **Date:** 2026-10-06
+**Status:** accepted · **Date:** 2026-10-06 · **Amended by:** [ADR-0048](0048-operating-it.md) (the PostgreSQL tests run in a CI job of their own)
 
 ## Context
 

@@ -6,8 +6,12 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 
 Son güncelleme: 2026-12-11 · Sürüm: **v0.1.1 yayında**
 `main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
-(1d326dc). **Faz 13'ün kod işleri bitti**, `recall-without-model` dalında
-(push edilmedi, PR açılmadı): ADR-0045, ölçümler §7'de. Yerel Flutter
+(1d326dc). **Faz 13'ün kod işleri bitti**: PR #32 (`recall-without-model`),
+ADR-0045. Üstüne **anlam tabanı** işi: PR #33 (`meaning-only-hits`, #32'nin
+üstünde), ADR-0046. İkisi de birleşmeyi bekliyor; `flutter` kontrolü
+`main`'de #29'dan beri kırmızı (very_good_analysis 11.1.0 Dart ^3.14
+istiyor, CI 3.13.4'e sabitli). **PR #34** onu 11.0.0'a geri alıyor; önce o
+birleşmeli. Yerel Flutter
 SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 çözemiyor; mobil kontrolleri GitHub CI koşuyor.
 
@@ -25,11 +29,13 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 6 Temizlik ve gerçeklik | kod işleri tamam; üç [SEN] maddesi açık |
 | 7 MCP erişimi | kod işleri tamam (ADR-0041, ADR-0042); gerçek istemciyle deneme [SEN] |
 | 8 Geri çağırma kalitesi | tamam; gerçek modelle ölçüldü (ADR-0043) |
-| 9 Kaynaklar | Markdown tamam (ADR-0044); Apple Notes, ikinci bağlayıcı, toplu onay açık |
+| 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, PR #35; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
+| 10 Küme sync | Tamam (ADR-0049, dal `phase-10-offline-clusters`): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
+| 12 İşletim | Tamam (ADR-0048, dal `phase-12-ops`): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
 | 10 Küme sync | karar bekliyor |
 | 11 Mobil ürünleşme | karar bekliyor |
 | 12 İşletme ve dağıtım | karar bekliyor |
-| 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045); 1a [SEN]; dal push edilmedi |
+| 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), PR #32; 1a [SEN] |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
 kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
@@ -136,8 +142,17 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   / fazla kelime → 1.0; hibrit 0.696 → 0.739; yok-konu sorguları tam
   metinde 0, hibritte 11, Faz 13'ten önceyle aynı (ADR-0045 §7). pg_trgm
   kuramayan bir PostgreSQL rolünün deposu yine açılıyor, yalnız kelime
-  parçası araması kapalı. Sırada: push ve PR (senin onayınla), sonra
-  "Plan dışı: anlam tabanı" kararı.
+  parçası araması kapalı. PR #32.
+- **Anlam tabanı: etiketlendi, giderilmedi** (ADR-0046, PR #33). Hiçbir eşik
+  konusuz sorguları doğru isabetlerden ayırmıyor (ölçüldü); taban 0.25'te
+  kaldı. Yalnız anlamla bulunan isabet `meaning_only` + `similarity`
+  taşıyor; `search_notes` "may not be about it" diyor. 11 sızıntının 11'i
+  işaretli, recall değişmedi.
+- **Faz 9–12'nin kararları verildi (2026-12-12)**, `plan.md`'de her fazın
+  başında. Sıra: Faz 9 (Apple Notes tarifi, GitHub bağlayıcısı) → Faz 12
+  (`-race`, yedek, log, PostgreSQL CI'da, GHCR) → Faz 10 (küme önbelleği) →
+  Faz 11 (l10n, erişilebilirlik, imza, arka plan, paylaşım). Her faz
+  #33'ün üstüne yığılan bir PR; #34'ün iki commit'i dala alındı (cherry-pick).
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
@@ -158,9 +173,6 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   tiyatro mu, kullanımla anlaşılacak" koşuluna bağladı. 2026-10-10'da ölçüldü:
   depoda 10 not, `tainted` olan 0. Faz 9'da yeniden ölçülecek.
 
-Küçük, ayrı: **`evomem serve` adresini dinlemeden önce yazıyor**; `-addr
-127.0.0.1:0` ile "serving on 127.0.0.1:0" der. Testler bunu boş bir portu
-önceden seçerek aşıyor.
 
 **Hiç denenmedi:** gerçek bir Telegram botu, gerçek bir Jira instance'ı, uzak
 bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
@@ -193,8 +205,8 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
 - **İkinci tur yalnızca 3–8 farklı kelimelik sorguda**, "biri hariç hepsi";
   iki kelimelik sorgu boş dönebilir. → ADR-0045 §1
 - **Anlam tabanı, bir notla kelime paylaşan konusuz aramaya not
-  döndürebiliyor** (ölçüldü: 7 sorgunun 6'sına 8 not). Ayrı iş olarak
-  `plan.md`'de "Plan dışı: anlam tabanı". → ADR-0045 §6
+  döndürüyor** (ölçüldü: 10 sorguya 11 not). Giderilmedi, işaretleniyor:
+  `meaning_only`. Eşik ayırmıyor. → ADR-0046
 - **Anlam tabanı 0.25 bazı doğru notları da dışarıda bırakıyor** (ölçümde
   recall 0.96 yerine 0.70); karşılığında konusu olmayan bir arama boş
   dönüyor. Çeviriyle yazılmış tekrar bulunmuyor (0.77). Uzun notun yalnızca

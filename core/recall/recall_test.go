@@ -308,3 +308,50 @@ func TestAStoreWithoutSubstringsSearchesByWords(t *testing.T) {
 		t.Errorf("log %q does not say why", log.String())
 	}
 }
+
+// A note found by meaning alone shares no word with the query, and may not
+// be about it: the hybrid can answer a topic no note covers with the
+// nearest one (ADR-0046). It is marked, with its similarity; a note found by
+// its words is not.
+func TestANoteFoundByMeaningAloneIsMarked(t *testing.T) {
+	db := store(t)
+	locked := note(t, db, "veritabanı kilitlendi", 0.6, 0.8)
+	coffee := note(t, db, "the database froze over coffee", 1, 0)
+
+	e := &fakeEmbedder{vectors: map[string][]float32{"the database froze": {0.6, 0.8}}}
+	hits, err := New(db, e, nil).Search(context.Background(), database.SearchQuery{Text: "the database froze"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]database.SearchHit{}
+	for _, h := range hits {
+		byID[h.Note.ID] = h
+	}
+	m, ok := byID[locked.ID]
+	if !ok || !m.MeaningOnly {
+		t.Fatalf("the note found by meaning alone is not marked: %+v", m)
+	}
+	if m.Similarity < 0.99 || m.Similarity > 1.01 {
+		t.Errorf("similarity %v, want 1", m.Similarity)
+	}
+	w, ok := byID[coffee.ID]
+	if !ok || w.MeaningOnly {
+		t.Fatalf("a note found by its words is marked meaning only: %+v", w)
+	}
+	if w.Similarity < 0.59 || w.Similarity > 0.61 {
+		t.Errorf("a note found both ways has similarity %v, want 0.6", w.Similarity)
+	}
+}
+
+// With no model nothing is found by meaning, so nothing is marked.
+func TestWithNoModelNothingIsMeaningOnly(t *testing.T) {
+	db := store(t)
+	note(t, db, "veritabanı kilitlendi")
+	hits, err := New(db, nil, nil).Search(context.Background(), database.SearchQuery{Text: "kilitlendi"})
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("%d hits, %v", len(hits), err)
+	}
+	if hits[0].MeaningOnly || hits[0].Similarity != 0 {
+		t.Errorf("hit %+v", hits[0])
+	}
+}
