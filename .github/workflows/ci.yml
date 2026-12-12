@@ -40,8 +40,9 @@ jobs:
       # Every check lives in a script, so CI and a developer machine run the
       # same thing. Adding a check here instead of there is how the two drift.
       #
-      # scripts/test-postgres.sh is not called: it needs a container runtime,
-      # and ci.sh has to stay runnable offline on any machine.
+      # scripts/test-postgres.sh and scripts/test-race.sh are not called:
+      # ci.sh has to stay runnable offline on any machine. Each runs in a job
+      # of its own below (ADR-0048).
       - run: ./scripts/ci.sh
 
   # Flutter mobile app CI
@@ -87,6 +88,42 @@ jobs:
       # The build proof. It needs no device, no emulator and no account.
       - name: Build web (release)
         run: flutter build web --release
+
+  # The tests again under the race detector (ADR-0048). A job of its own
+  # because the detector needs cgo and a C compiler, which ci.sh must not
+  # assume; the runner image has one. Nothing built here ships.
+  race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - run: ./scripts/test-race.sh
+
+  # The store and the sync transport against a real PostgreSQL (ADR-0048,
+  # amending ADR-0011 and ADR-0028). The same script a developer runs; it
+  # starts a throwaway postgres:17-alpine container with the runner's Docker.
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - run: ./scripts/test-postgres.sh
 
   # Optional: Cross-platform build check (Go only)
   crosscheck:

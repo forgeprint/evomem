@@ -4757,3 +4757,115 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   kırmızı). `main`'den ayrı dalda geri alındı, PR #34; yerelde pub get,
   format, analyze ve 215 test geçti. Yerel SDK `test_api`'yi 0.7.12'ye
   çözüyor (kilit 0.7.14) — yerel araç farkı, kilide işlenmedi.
+
+## 2026-12-12 — Faz 9–12 kararları, `main`'in CI'ı
+
+- **Kararlar (kullanıcı, hepsi önerilen seçenek):** Faz 9 Apple Notes tarifi
+  + GitHub bağlayıcısı; Faz 10 salt okunur küme önbelleği; Faz 11 mağaza yok;
+  Faz 12 yalnız `-race`, imaj GHCR. Homebrew/betik sorulmadı → betik.
+- **`main`'in `go` kontrolü de kırmızıydı:** `evomem serve` adresi dinlemeden
+  önce yazıyordu, test istemcisi bağlantı reddi alıyordu (bilinen "küçük,
+  ayrı" madde). `api.Server` `Listen`/`Serve` diye bölündü, satır dinledikten
+  sonra yazılıyor; testler port 0 ile başlıyor ve `:0` diyen satırı
+  reddediyor (eski kodla her seferinde kırmızı). #34'e eklendi.
+- Sıra: Faz 9 → 12 → 10 → 11; mobil işler #34'ün geri alması dalda olduğu
+  için yerel SDK'yla koşabiliyor. Mobilde "bitti" = CI yeşil (yerel SDK
+  sabitli olan değil; kilit dosyasındaki yerel değişiklikler işlenmez).
+
+## 2026-12-12 — Faz 9: GitHub bağlayıcısı, Apple Notes tarifi (ADR-0047)
+
+- **Yolda bulunan hata:** `connect.Run` her öğeyi `Create` ediyordu, Jira
+  imleci tam okumada boşa dönüyordu → her `pull-sources` bütün sorguyu bir
+  kez daha kopyalıyordu. Artık puller öğenin adresini `source_ref` olarak
+  koyuyor; `Run` aynı kaynak + proje + adreste not varsa: değişmemişse
+  dokunmuyor (onay kalıyor), değişmişse yerinde güncelliyor ve yeniden
+  tainted yapıyor. `NoteBySourceRef` iki arka uçta (json_extract /
+  `::jsonb ->>`), dizinsiz tarama. Eski Jira kopyaları `source_ref`'siz
+  kalıyor; bir sonraki çekiş her issue için bir not daha ekler, sonra
+  güncellenir.
+- **GitHub:** `GET /repos/{o}/{r}/issues`, `state=all&sort=updated&
+  direction=asc&per_page=100&since=<imleç>`, `link` başlığındaki `next`,
+  en çok 20 sayfa, başka hosta giden bağlantı reddediliyor (token sızmasın),
+  `403/429` + `x-ratelimit-remaining: 0` → sıfırlanma zamanıyla hata.
+  Belgeler docs.github.com'dan 2026-12-12'de okundu (bir alt ajan,
+  sayfa adresleri ADR'de). `since`'in kapsayıcı olup olmadığı belgede
+  yok; güncelleme kuralı bunu zararsız kılıyor.
+- CLI (`-add github`, adres varsayılanı api.github.com), sunucu
+  (`connect.Pullers()` tek yerde), panelde Jira/GitHub seçimi (widget
+  testi). Dart `knownSourceTypes`'a `mobile`, `markdown`, `github`.
+- **Apple Notes:** `docs/api.md`'de tarif. Apple'ın sayfalarından
+  doğrulananlar: Show in Share Sheet, girdi türleri, Get Contents of URL
+  (POST, Request Body File), iCloud Sync. Doğrulanamayanlar "unchecked":
+  Headers alanı, Notes'un paylaşımda ne gönderdiği.
+- Mutasyon: sekiz; biri kaçtı (başka host testi çözülemeyen bir adres
+  kullanıyordu, istek zaten düşüyordu) → ikinci gerçek test sunucusuyla
+  token'ın gitmediği doğrulanıyor.
+- **Hata (benim):** yeni CLI testi `withStore` olmadan yazıldı ve bir kez
+  gerçek `~/.evomem/evomem.db`'ye yazdı: bir test bağlantısı eklendi ve
+  dosya bu dalın şemasına (8) göçtü; önceki sürümü bakılmadan geçti,
+  bilinmiyor. Notlar (3) yerinde. Önce yedek alındı
+  (scratchpad'de `evomem-local-backup-20261212.db`), test bağlantısı
+  `connect -remove` ile silindi, test düzeltildi. Şema 8'de kaldı: eski bir
+  ikili (şema < 8) bu dosyayı artık açmayabilir. Kullanıcıya bildirildi.
+
+## 2026-12-12 — Faz 12 başladı: `-race` taraması
+
+- `go test -race ./...` (yerel, ~23 sn): tek yarış, `core/api`
+  `TestListenAndServeStopsOnContextCancel` — test `Addr()`'ı okurken başka
+  goroutine `Listen` içinde yazıyordu (main'de de var). Test artık önce
+  `Listen`, sonra `Serve`; yarış yok, tüm paketler temiz.
+- Açık: `-race` için ADR (ADR-0001 CGO_ENABLED=0 ile ilişkisi resmi Go
+  belgesinden doğrulanmalı — linux'ta `-race` cgo ister mi?), CI'ya
+  eklenmesi, PostgreSQL testleri CI'da, yedek/geri yükleme tarifi, erişim
+  günlüğü döndürme, GHCR iş akışı, kurulum betiği. Sonra Faz 10, 11.
+
+## 2026-12-12 — Faz 12 tamam (ADR-0048)
+
+- **`-race`:** Linux'ta cgo + C derleyici ister (go.dev race_detector
+  sayfası) → `ci.sh`'a değil, `scripts/test-race.sh` + CI'da ayrı `race`
+  işi. Gönderilen her şey `CGO_ENABLED=0` kaldı. Tek yarış testteydi (önceki
+  not). Yeni log dosyasındaki kilidi silen mutasyon düz testte görünmez,
+  `-race` altında 7 hata.
+- **PostgreSQL CI'da:** ayrı `postgres` işi, `test-postgres.sh` olduğu gibi.
+- **Log:** compose'daki her servise `x-logging` (json-file, 10m×3; Docker
+  varsayılanı sınırsız). launchd dosyayı bir kez açtığı için newsyslog işe
+  yaramaz → `EVOMEM_ACCESS_LOG=<yol>`: süreç 10 MB'da `.1`'e taşır; plist
+  bunu kullanıyor. journald kendi kırpıyor.
+- **Yedek:** `pg_dump -Fc` + `pg_restore --clean --if-exists --no-owner`,
+  geçici `postgres:17-alpine` üzerinde gerçek evomem deposuyla denendi
+  (yedek sonrası eklenen not geri yüklemede gitti; boş veritabanına geri
+  yükleme tüm notları ve kelime parçası aramasını getirdi). Kayıtlar
+  (`/data`) kopyası denenmedi.
+- **İmaj:** `image.yml`, yalnız `v*` etiketinde, GHCR, amd64+arm64,
+  provenance. Action'lar commit'e sabit, girdiler her birinin `action.yml`'ından
+  okundu. Dockerfile derleme aşaması `$BUILDPLATFORM`'da çapraz derliyor;
+  yerelde iki platform derlendi, amd64 imajı x86_64 çalıştırdı. **İş akışı
+  hiç koşmadı.**
+- **Kurulum:** `scripts/install.sh` (SHA256SUMS'ta yoksa ya da tutmazsa
+  reddeder), `scripts/test-install.sh` sahte sürümle çevrimdışı, `ci.sh`
+  içinde. v0.1.1'e karşı gerçekten kuruldu. `releases/download/<tag>/`
+  URL'si GitHub belgesinde yok; v0.1.1 indirmesiyle doğrulandı.
+- **Yolda bulunan güvenlik hatası (şablonlar):** `scripts/evomem.plist` ve
+  `evomem.service` sırları dosya yolu olarak veriyordu
+  (`EVOMEM_TELEGRAM_SECRET=~/.evomem/telegram_secret`), ama kod hiçbirini
+  dosyadan okumuyor → yol dizgisinin kendisi sır oluyordu, tahmin edilebilir.
+  `EVOMEM_INGEST_TOKEN` hiçbir yerde okunmuyor (artık `EVOMEM_API_TOKEN`).
+  Düzeltme: değerler boş (boş sır = uç nokta kapalı, ADR-0010), açıklama
+  eklendi. Bu şablonla kurulmuş bir sunucu varsa sırları değiştirilmeli.
+- Açık: v0.2.0 etiketi [SEN]; GHCR paketini public yapmak [SEN].
+
+## 2026-12-12 — Faz 10 tamam: kümelerin salt okunur kopyası (ADR-0049)
+
+- `ClusterService.listKept/getKept`: sunucu yanıt verirse yanıtı
+  `cluster_cache`'e (telefon şeması 7, eklemeli) yazar; **hiç yanıt yoksa**
+  (bağlantı yok/zaman aşımı → `ClusterFailure.noAnswer`) kopyayı tarihiyle
+  döndürür. 401/500 gibi bir ret kopyayla örtülmez. Anahtar = sunucu adresi
+  + yol (başka sunucunun ya da projenin kopyası gösterilmez). Düzenleme
+  yanıtı kopyayı günceller, silme unutur.
+- Ekranlar: "Offline: …" uyarısı + zaman; Rename/Delete/Take out kapalı.
+- Testler: 7 servis/disk testi, 2 widget testi, v3→v7 göç testi; 4 mutasyon
+  yakalandı. 225 Flutter testi geçiyor.
+- Bedeller ADR'de: üçüncü taraf metin telefonda kalıcı, kopya eskiyebilir,
+  hiç açılmamış grubun ayrıntısı yok, süre dolumu yok.
+- Plan: çakışma kuralı ve çekme sınırı kutuları gerekçesiyle üstü çizildi.
+- Açık: gerçek telefonda uçak modunda deneme [SEN].

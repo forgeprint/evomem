@@ -5,7 +5,13 @@
 # contains exactly the dependencies that are reviewable in this repository
 # (ADR-0002).
 
-FROM golang:1.27-alpine AS build
+# On the platform doing the build, not the one the image is for: Go cross-
+# compiles, so an arm64 image built on an amd64 runner compiles natively
+# rather than under emulation (ADR-0048). TARGETOS and TARGETARCH are what
+# BuildKit says the image is for.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+ARG TARGETOS
+ARG TARGETARCH
 
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -17,7 +23,7 @@ COPY shared/ shared/
 ARG VERSION=docker
 # CGO_ENABLED=0 is not optional here either: the whole point of the pure-Go
 # SQLite driver is that no C toolchain is in the chain (ADR-0001).
-RUN CGO_ENABLED=0 go build -mod=vendor -trimpath \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -mod=vendor -trimpath \
 	-ldflags "-s -w -X main.version=${VERSION}" \
 	-o /out/evomem ./cmd/evomem
 

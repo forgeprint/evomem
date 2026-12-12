@@ -29,6 +29,9 @@ const List<String> knownSourceTypes = [
   'shortcut',
   'audio',
   'mcp',
+  'mobile',
+  'markdown',
+  'github',
 ];
 
 /// Validates a source type.

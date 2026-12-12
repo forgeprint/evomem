@@ -12,8 +12,20 @@ import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 /// device's sync rather than the store the backend keeps: `notes.remote_id`
 /// (what the server called a note it accepted) and `notes.remote_updated_at`
 /// (what the note said when it did), and `deletions.remote_id` (which note on
-/// the mirror a local deletion is asking to remove).
-const int _databaseVersion = 6;
+/// the mirror a local deletion is asking to remove). 7 adds `cluster_cache`,
+/// the read-only copy of what the server last said about its groupings
+/// (ADR-0049).
+const int _databaseVersion = 7;
+
+/// What the server last answered about its groupings, by question
+/// (ADR-0049).
+const String _clusterCacheTable = '''
+  CREATE TABLE cluster_cache (
+    key TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    saved_at TEXT NOT NULL
+  )
+''';
 
 /// Database file name.
 const String _databaseName = 'evomem.db';
@@ -162,6 +174,8 @@ class DatabaseHelper {
       CREATE INDEX idx_proposals_pending ON proposals(status, proposed_at DESC)
     ''');
 
+    await db.execute(_clusterCacheTable);
+
     // Meta table for schema version
     await db.execute('''
       CREATE TABLE meta (
@@ -252,6 +266,12 @@ class DatabaseHelper {
         'ALTER TABLE deletions '
         "ADD COLUMN remote_id TEXT NOT NULL DEFAULT ''",
       );
+    }
+
+    if (oldVersion < 7) {
+      // A copy, not a store: nothing here is authored on the phone, and
+      // dropping the table loses nothing the server does not still hold.
+      await db.execute(_clusterCacheTable);
     }
 
     await db.update(

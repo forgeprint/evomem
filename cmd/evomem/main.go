@@ -52,6 +52,7 @@ usage:
   evomem endorse <id> [-dry-run]
   evomem clusters [-project <id>] [-show <id>] [-delete <id>]
   evomem connect [-add jira -project <id> -url <base> -account <email> -query <jql>]
+                 [-add github -project <id> -query <owner/repo> [-url <enterprise api>]]
   evomem pull-sources
   evomem organize [-project <id>] [-dry-run]
   evomem tokens [-add <name> | -revoke <id>]
@@ -108,6 +109,8 @@ serve reads its secrets from the environment, never from a flag:
   EVOMEM_JIRA_PROJECT     overrides the issue's own project key
   EVOMEM_ADDR             address to listen on
   EVOMEM_CORS_ORIGIN      origins a browser may call from; unset allows none
+  EVOMEM_ACCESS_LOG       request lines: unset is stderr, off is none, a path
+                          is a file kept to 10 MB plus one older
   EVOMEM_SECRET_KEY       32 bytes; what seals the tokens the panel stores
 
 connect and pull-sources are the other direction of sync: a source somebody

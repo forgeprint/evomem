@@ -26,7 +26,7 @@ Checked against the skills as installed on 2026-10-08/09, on 2026-12-05.
 | No package-level mutable state | `shared/models/ulid.go` keeps it on purpose, to order identifiers within a millisecond | ADR-0006 |
 | `context.Context` is never a struct field; `context.Background()` only in `main` | `core/mcp/server.go` keeps one as stdio's base; each request carries its own in a `call`, and over HTTP that is `r.Context()` | ADR-0040, ADR-0041 |
 | Linters pinned with `tool` directives in `go.mod`; staticcheck, govulncheck, golangci-lint, `.golangci.yml` | None. The gate is `scripts/ci.sh`: gofmt, `go vet`, `go test`, cross-compile, gitleaks. It has to run offline | ADR-0002, ADR-0011, ADR-0028 |
-| `go test -race` in CI | Not run. Adding it is a decision, not a fix: check what it needs against ADR-0001 first | ADR-0001 |
+| `go test -race` in CI | Runs, in a job of its own (`scripts/test-race.sh`), not in `ci.sh`: it needs cgo | ADR-0048 |
 | goleak in `TestMain`, testify, testcontainers | Standard-library table tests only — "including for tests" | ADR-0002 |
 | Gin, validator v10, `errgroup` | `net/http` only; `sync.WaitGroup` | CLAUDE.md §4, ADR-0002 |
 | Targets Go 1.27 | `go.mod` and CI say 1.26 | `go.mod` |
@@ -39,7 +39,7 @@ Checked against the skills as installed on 2026-10-08/09, on 2026-12-05.
 | pgxpool, `pool_max_conns` | pgx through `database/sql` | ADR-0011 |
 | `$1` placeholders only | SQLite uses `?`; the two dialects are rewritten between | ADR-0028 |
 | A real engine in a container; an in-memory database is refused | `database.OpenMemory()` is the real SQLite engine in memory mode. PostgreSQL tests are env-gated and run from `scripts/test-postgres.sh` | ADR-0011 |
-| Integration tests on every commit | The PostgreSQL suite is deliberately not in CI | ADR-0011, ADR-0028 |
+| Integration tests on every commit | The PostgreSQL suite runs in a CI job of its own, not in `ci.sh`, which stays offline | ADR-0048 |
 | Unit tests never touch a database or the disk | Most package tests open SQLite. That is the design | ADR-0004 |
 
 ## HTTP

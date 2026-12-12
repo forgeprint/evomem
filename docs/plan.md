@@ -195,7 +195,12 @@ siler.
 ## Faz 9: Kaynaklar
 Önce karar: hangi kaynak önce. Apple Notes'un genel bir bulut API'si yok
 (ADR-0025), yol Shortcuts → `/ingest`.
-- [ ] Apple Notes: Shortcuts tarifi + `source_type`, belgesiyle
+**Karar verildi (2026-12-12, kullanıcı):** Apple Notes için Shortcuts tarifi
+yazılır (deneme [SEN]); ikinci çekme bağlayıcısı **GitHub** (issue/PR).
+- [x] Apple Notes: Shortcuts tarifi — 2026-12-12, `docs/api.md` "From Apple
+      Notes" (ADR-0047 §3). Sapma: yeni `source_type` yok, `shortcut` kalıyor.
+      Apple'ın sayfaları başlık (Headers) alanını ve Notes'un paylaşımı
+      vermesini belgelemiyor → tarifte "unchecked"; cihazda deneme **[SEN]**
 - [x] Markdown içe aktarma ve dışa aktarma komutu — `evomem import` /
       `evomem export` (ADR-0044); ilk kaynak olarak bu seçildi. Sapma:
       onaylanan planda "yalnızca daha yeniyse" vardı. Uygulamada dosyanın
@@ -203,18 +208,31 @@ siler.
       zamanla tarihleniyor (senkron için). Silinen notun dosyası atlanıyor
       (kullanıcı kararı); `-tainted` her dosyayı yabancı sayıyor (kullanıcı
       kararı)
-- [ ] İkinci çekme bağlayıcısı (`core/connect` bugün yalnızca Jira)
+- [x] İkinci çekme bağlayıcısı — 2026-12-12, **GitHub** (issue + PR,
+      `-query owner/repo`), CLI, sunucu ve panel (ADR-0047). Yolda bulunan
+      hata da düzeldi: her çekiş her öğeyi yeniden kopyalıyordu; artık
+      `source_ref` ile aynı not güncelleniyor. Gerçek token'la deneme **[SEN]**
 - [ ] Toplu onayı yeniden ölç (ADR-0021); gerçek `tainted` notlar birikince
 
 ## Faz 10: Küme sync
 Önce karar: ADR-0012 ve ADR-0024'ün değişikliği (küme sunucu → istemci),
 ADR-0034'ün sınırı.
-- [ ] Kümelerin telefona inmesi ve çevrimdışı görünmesi
-- [ ] Telefonda düzenlenen kümenin çakışma kuralı
-- [ ] Telefonun proje ya da tarih sınırıyla çekmesi
+**Karar verildi (2026-12-12, kullanıcı):** telefonda **salt okunur önbellek**.
+Düzenleme yalnız çevrimiçi kalır, çakışma kuralı gerekmez; çekme sınırı yok
+(depo 11 not).
+- [x] Kümelerin telefona inmesi ve çevrimdışı görünmesi — 2026-12-12
+      (ADR-0049): son yanıtların salt okunur kopyası, `cluster_cache`
+      (şema 7); yalnız sunucu hiç yanıt vermezse, tarihli uyarıyla, düzenleme
+      kapalı. Gerçek telefonda uçak modunda denenmedi **[SEN]**
+- [-] ~~Telefonda düzenlenen kümenin çakışma kuralı~~ — gerekmiyor:
+      düzenleme yalnız çevrimiçi (ADR-0049)
+- [-] ~~Telefonun proje ya da tarih sınırıyla çekmesi~~ — gerekmiyor: kopya
+      yalnız açılmış olanı tutar, depo 11 not (ADR-0049)
 
 ## Faz 11: Mobil ürünleşme
 Önce karar: mağaza dağıtımı isteniyor mu (TestFlight / Play).
+**Karar verildi (2026-12-12, kullanıcı):** **mağaza yok**, kişisel kurulum
+(Xcode / adb). Release imzası kullanıcının yerel anahtarı.
 - [ ] Türkçe l10n (`app_tr.arb`); l10n dışındaki ~50 `Text` sabiti
 - [ ] Kalan dokuz ekranda `meetsGuideline` testleri
 - [ ] **[SEN]** Gerçek telefonda deneme
@@ -226,11 +244,23 @@ ADR-0034'ün sınırı.
 ## Faz 12: İşletme ve dağıtım
 Önce karar: CI'a `-race` / staticcheck eklemek (ADR-0001, ADR-0002); imajın
 nerede yayınlanacağı.
-- [ ] PostgreSQL yedeği ve geri yükleme tarifi (`docs/docker.md`: "no backup")
-- [ ] Erişim logunun dönmesi (ADR-0035'in sınırı)
-- [ ] PostgreSQL testlerinin CI'da koşması
-- [ ] Yayınlanmış Docker imajı; kurulum yolu (Homebrew ya da betik)
-- [ ] v0.2.0
+**Karar verildi (2026-12-12, kullanıcı):** CI'a **yalnız `-race`**
+(staticcheck yok); imaj **GHCR**'da. Homebrew/betik sorulmadı: varsayılan
+depodaki bir kurulum betiği (tap ayrı bir herkese açık depo ister).
+- [x] PostgreSQL yedeği ve geri yükleme tarifi — 2026-12-12, `docs/docker.md`
+      (ADR-0048 §4). Geçici konteynerde iki kez denendi; kayıtların kopyası
+      denenmedi
+- [x] Erişim logunun dönmesi — 2026-12-12 (ADR-0048 §3): compose'da
+      json-file 10m×3; launchd için `EVOMEM_ACCESS_LOG=<yol>` süreç içinde
+      10 MB'da `.1`'e döner (newsyslog açık dosyayı döndüremez); journald kendi
+- [x] PostgreSQL testlerinin CI'da koşması — 2026-12-12, ayrı `postgres` işi;
+      ayrıca ayrı `race` işi (ADR-0048 §1–2). `ci.sh` çevrimdışı kaldı
+- [x] Yayınlanmış Docker imajı; kurulum yolu — 2026-12-12: `image.yml`
+      (GHCR, amd64+arm64, etikette; **hiç koşmadı**, ilk etiket sınar),
+      `scripts/install.sh` (SHA256SUMS kontrolü; v0.1.1 ile gerçek denendi).
+      Paket ilk yayında private başlar; public yapmak **[SEN]**
+- [ ] v0.2.0 — etiket **[SEN]**; #34 → #32 → #33 → #35 → Faz 12 PR'ı
+      birleşince
 
 ## Faz 13: Uzun notlar ve model olmadan geri çağırma
 2026-12-11'de eklendi. Kaynak: `mksglu/context-mode`'un (ELv2) arama ve

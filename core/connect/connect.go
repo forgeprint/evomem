@@ -107,13 +107,16 @@ func Run(
 			// the mark exists for (ADR-0009).
 			note.MarkTainted(conn.SourceType)
 			note.ProjectID = conn.ProjectID
-			if err := db.Create(ctx, note); err != nil {
+			wrote, err := storePulled(ctx, db, note)
+			if err != nil {
 				// One note that will not store should not lose
 				// the rest of the page, nor the cursor.
 				fmt.Fprintf(log, "  %s: %v\n", conn.SourceType, err)
 				continue
 			}
-			stored++
+			if wrote {
+				stored++
+			}
 		}
 		result.Pulled += stored
 
@@ -124,6 +127,59 @@ func Run(
 	}
 
 	return result, nil
+}
+
+// storePulled writes a pulled note: a new one, or over the note the same item made
+// on an earlier pull (ADR-0047). It reports whether anything was written.
+//
+// An item whose every field is as the note already has it writes nothing, so
+// a person's endorsement of an unchanged item stands. A changed one replaces
+// the note's content and metadata, tainted again: it is new text nobody has
+// read.
+func storePulled(ctx context.Context, db *database.DB, note *models.Note) (bool, error) {
+	ref, _ := note.MetaString(database.MetaSourceRef)
+	if ref == "" {
+		return true, db.Create(ctx, note)
+	}
+	existing, err := db.NoteBySourceRef(ctx, string(note.SourceType), note.ProjectID, ref)
+	if errors.Is(err, database.ErrNotFound) {
+		return true, db.Create(ctx, note)
+	}
+	if err != nil {
+		return false, err
+	}
+	if unchanged(existing, note) {
+		return false, nil
+	}
+	existing.Content = note.Content
+	existing.Metadata = note.Metadata
+	return true, db.Update(ctx, existing)
+}
+
+// unchanged says whether every field the source sent is already on the note.
+// The marks this hub adds are left out: a person may have endorsed it.
+func unchanged(existing, pulled *models.Note) bool {
+	if existing.Content != pulled.Content {
+		return false
+	}
+	for key, value := range pulled.Metadata {
+		if key == models.MetaTainted || key == models.MetaOrigin {
+			continue
+		}
+		if fmt.Sprint(existing.Metadata[key]) != fmt.Sprint(value) {
+			return false
+		}
+	}
+	return true
+}
+
+// Pullers is every source this build can pull, by source type. The command
+// and the server both take it from here, so a new source is one line.
+func Pullers() map[string]Puller {
+	return map[string]Puller{
+		string(models.SourceJira): NewJiraPuller(),
+		SourceGitHub:              NewGitHubPuller(),
+	}
 }
 
 // record writes why a connection did not work where somebody will find it.

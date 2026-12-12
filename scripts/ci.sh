@@ -13,4 +13,5 @@ cd "$(dirname "$0")/.."
 
 ./scripts/test.sh
 ./scripts/crosscheck.sh
+./scripts/test-install.sh
 ./scripts/gitleaks.sh
