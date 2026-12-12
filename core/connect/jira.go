@@ -178,6 +178,9 @@ func noteFromIssue(conn *database.Connection, issue jiraIssue) *models.Note {
 		"jira_issue_key": issue.Key,
 		"jira_issue_id":  issue.ID,
 		"jira_base_url":  strings.TrimRight(conn.BaseURL, "/"),
+		// The page a person opens, which a second pull finds the
+		// note by (ADR-0047).
+		database.MetaSourceRef: strings.TrimRight(conn.BaseURL, "/") + "/browse/" + issue.Key,
 	}
 	if status := issue.Fields.Status.Name; status != "" {
 		metadata["jira_status"] = status

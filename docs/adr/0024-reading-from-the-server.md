@@ -1,6 +1,6 @@
 # ADR-0024: Authority is split by kind, and the server gains a read side
 
-**Status:** accepted · **Amended:** 2026-10-10 · **Date:** 2026-10-09 · Amends ADR-0012 and ADR-0023.
+**Status:** accepted · **Amended:** 2026-10-10 · **Date:** 2026-10-09 · Amends ADR-0012 and ADR-0023. · **Amended by:** [ADR-0049](0049-a-read-only-copy-of-the-groupings-on-the-phone.md) (§1: a read-only copy of the groupings for when the server cannot be reached)
 
 ## Context
 

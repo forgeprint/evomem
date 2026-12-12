@@ -46,12 +46,16 @@ const (
 	// SourceMarkdown is a file from a folder of Markdown notes, imported
 	// by `evomem import` (ADR-0044).
 	SourceMarkdown SourceType = "markdown"
+
+	// SourceGitHub is an issue or a pull request pulled from a GitHub
+	// repository (ADR-0047).
+	SourceGitHub SourceType = "github"
 )
 
 // KnownSourceTypes is what this build ships adapters for.
 var KnownSourceTypes = []SourceType{
 	SourceManual, SourceTelegram, SourceJira, SourceShortcut, SourceMCP, SourceAudio,
-	SourceMobile, SourceMarkdown,
+	SourceMobile, SourceMarkdown, SourceGitHub,
 }
 
 // Validation failures a caller is expected to handle and report.

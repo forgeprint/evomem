@@ -48,6 +48,14 @@ func cmdServe(args []string, out io.Writer) error {
 	// here is what stdio would use.
 	mcpServer := mcp.New(ctx, db, version)
 
+	requests, err := accessLog()
+	if err != nil {
+		return err
+	}
+	if f, ok := requests.(*logFile); ok {
+		defer f.Close()
+	}
+
 	cfg := api.Config{
 		Addr:                 getEnv("EVOMEM_ADDR", *addr),
 		Token:                os.Getenv("EVOMEM_API_TOKEN"),
@@ -59,15 +67,14 @@ func cmdServe(args []string, out io.Writer) error {
 		JiraProject:          os.Getenv("EVOMEM_JIRA_PROJECT"),
 		CORSOrigins:          os.Getenv("EVOMEM_CORS_ORIGIN"),
 		// One line per request, on stderr with everything else the
-		// server says about itself. EVOMEM_ACCESS_LOG=off turns it
-		// off for somebody who would rather not keep one (ADR-0035).
-		AccessLog: accessLog(),
+		// server says about itself, or in a file of its own that keeps
+		// itself bounded. EVOMEM_ACCESS_LOG=off turns it off for somebody
+		// who would rather not keep one (ADR-0035, ADR-0048).
+		AccessLog: requests,
 		SecretKey: os.Getenv("EVOMEM_SECRET_KEY"),
 		Pull: func(ctx context.Context, key database.SecretKey) (connect.Result, error) {
 			// The panel asks; this is where the connectors are named.
-			return connect.Run(ctx, db, key, map[string]connect.Puller{
-				"jira": connect.NewJiraPuller(),
-			}, io.Discard)
+			return connect.Run(ctx, db, key, connect.Pullers(), io.Discard)
 		},
 		Organize: func(ctx context.Context, key database.SecretKey, project string, dryRun bool) (api.OrganizeResult, error) {
 			// The panel asks; this is where the model is named.
@@ -154,16 +161,22 @@ func getEnv(key, fallback string) string {
 	return fallback
 }
 
-// accessLog is where request lines go: stderr, or nowhere when
-// EVOMEM_ACCESS_LOG is "off".
+// accessLog is where request lines go: stderr, nowhere when
+// EVOMEM_ACCESS_LOG is "off", or the file it names, rotated at
+// accessLogMaxBytes. stderr is left to whatever holds it, Docker or journald,
+// to bound; a file only this process can (ADR-0048).
 //
 // On by default. The cost of keeping it is a line per request on stderr; the
 // cost of not keeping it was a day when ten notes were deleted through the
 // API and the only honest answer to "by whom" was that nothing had recorded
 // it.
-func accessLog() io.Writer {
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("EVOMEM_ACCESS_LOG")), "off") {
-		return nil
+func accessLog() (io.Writer, error) {
+	where := strings.TrimSpace(os.Getenv("EVOMEM_ACCESS_LOG"))
+	switch {
+	case strings.EqualFold(where, "off"):
+		return nil, nil
+	case where == "":
+		return os.Stderr, nil
 	}
-	return os.Stderr
+	return openLogFile(where, accessLogMaxBytes)
 }

@@ -27,6 +27,13 @@ const (
 	// crowd out the other nineteen hits.
 	maxContentChars = 2000
 
+	// maxNoteChars is the most of one note get_note returns in a call.
+	// A note can be far longer: Markdown import takes files up to 4 MiB.
+	// 20,000 characters sits well under what Claude Code takes from one
+	// MCP result (25,000 tokens; text over 50,000 characters is saved to a
+	// file), and a longer note comes in pieces (ADR-0045 §2).
+	maxNoteChars = 20000
+
 	// toolCacheTTLMillis is how long a client may hold the tool list. The
 	// set never changes while a process runs, but a new Evomem could be
 	// installed under a long-lived client, so the hint expires rather than
@@ -74,7 +81,7 @@ func (s *Server) listTools() map[string]any {
 			"title":       "Search memory",
 			"description": "Search every note by words in its content and, when the server has an embedding model configured, by meaning too: a note can then match with no word in common, such as a translation or another form of the word. Returns the matching stretch of each note (the start of it, for a match by meaning), and the note's id for `get_note` when the content was cut.",
 			"inputSchema": object(map[string]any{
-				"query":       str("What to look for. A match by words needs all of them in the note; a match by meaning does not. This is not a query language: operators and punctuation are ignored."),
+				"query":       str("What to look for. A match by words needs all of them in the note; when no note has them all, notes missing one of three to eight words come back marked partial. A match by meaning needs no shared word. This is not a query language: operators and punctuation are ignored."),
 				"project_id":  str("Narrow to one project. Omit to search everything; `list_projects` says what projects exist."),
 				"source_type": str("Narrow to one source, such as telegram, jira, shortcut, audio, markdown or manual."),
 				"prefix":      map[string]any{"type": "boolean", "description": "Match the last word as a prefix. For a word the user has not finished typing."},
@@ -84,9 +91,11 @@ func (s *Server) listTools() map[string]any {
 		{
 			"name":        "get_note",
 			"title":       "Read one note",
-			"description": "Read one note in full, by an id that came from `search_notes` or `get_project_context`.",
+			"description": fmt.Sprintf("Read one note by an id that came from `search_notes` or `get_project_context`. A note up to %d characters comes whole; a longer one comes in pieces, and the result says the offset of the next.", maxNoteChars),
 			"inputSchema": object(map[string]any{
-				"id": str("The note id, as the other tools printed it."),
+				"id":     str("The note id, as the other tools printed it."),
+				"offset": integer("Start this many characters into the note, to read the next piece of a long one (default 0)."),
+				"length": integer(fmt.Sprintf("At most this many characters (default and most %d).", maxNoteChars)),
 			}, "id"),
 		},
 		{
@@ -280,7 +289,24 @@ type noteView struct {
 	Content    string `json:"content"`
 	Truncated  bool   `json:"truncated,omitempty"`
 	Snippet    string `json:"snippet,omitempty"`
-	Metadata   any    `json:"metadata,omitempty"`
+
+	// Partial says a search hit holds all but one of the words: no note
+	// held every one (ADR-0045 §1).
+	Partial bool `json:"partial,omitempty"`
+
+	// MeaningOnly says a search hit shares no words with the query and
+	// was found by meaning: a guess at the topic (ADR-0046). Similarity
+	// is its cosine similarity to the query.
+	MeaningOnly bool    `json:"meaning_only,omitempty"`
+	Similarity  float64 `json:"similarity,omitempty"`
+
+	// For get_note, when the note is longer than one piece: how long it
+	// is, where this piece starts, and where the next does. All three are
+	// in characters (runes), as offset and length are.
+	TotalChars int `json:"total_chars,omitempty"`
+	Offset     int `json:"offset,omitempty"`
+	NextOffset int `json:"next_offset,omitempty"`
+	Metadata   any `json:"metadata,omitempty"`
 
 	// Tainted says the content was written by a third party and reached
 	// the store through an adapter: a Telegram message, a Jira field. It
@@ -400,6 +426,9 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 	for _, h := range hits {
 		v := viewOf(h.Note)
 		v.Snippet = h.Snippet
+		v.Partial = h.Partial
+		v.MeaningOnly = h.MeaningOnly
+		v.Similarity = h.Similarity
 		views = append(views, v)
 	}
 
@@ -412,10 +441,31 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d note(s) matching %q.\n", len(views), args.Query)
+	partial, meaningOnly := false, false
+	for _, v := range views {
+		partial = partial || v.Partial
+		meaningOnly = meaningOnly || v.MeaningOnly
+	}
+	switch {
+	case partial:
+		fmt.Fprintf(&b, "No note holds every word of %q as a word of its own. %d note(s) found; those marked hold all but one.\n", args.Query, len(views))
+	case meaningOnly:
+		fmt.Fprintf(&b, "%d note(s) found for %q.\n", len(views), args.Query)
+	default:
+		fmt.Fprintf(&b, "%d note(s) matching %q.\n", len(views), args.Query)
+	}
+	if meaningOnly {
+		b.WriteString("Those marked share no words with the query and were found by meaning alone: each may not be about it.\n")
+	}
 	for _, v := range views {
 		fmt.Fprintf(&b, "\n%s  %s  %s  %s\n  %s\n",
 			v.ID, v.ProjectID, v.SourceType, v.CreatedAt, v.Snippet)
+		if v.Partial {
+			b.WriteString("  (holds all but one of the words)\n")
+		}
+		if v.MeaningOnly {
+			fmt.Fprintf(&b, "  (by meaning alone, similarity %.2f)\n", v.Similarity)
+		}
 		if v.Tainted {
 			b.WriteString(taintWarning(v.Origin))
 		}
@@ -429,7 +479,9 @@ func (s *Server) toolSearchNotes(rc *call, raw json.RawMessage) (string, any, er
 
 func (s *Server) toolGetNote(rc *call, raw json.RawMessage) (string, any, error) {
 	var args struct {
-		ID string `json:"id"`
+		ID     string `json:"id"`
+		Offset int    `json:"offset"`
+		Length int    `json:"length"`
 	}
 	_ = json.Unmarshal(raw, &args)
 
@@ -444,10 +496,33 @@ func (s *Server) toolGetNote(rc *call, raw json.RawMessage) (string, any, error)
 	}
 
 	// The whole point of this tool is the content that the others cut, so
-	// it is not clipped here.
+	// it cuts only what does not fit in one result, and says where the
+	// rest starts.
+	runes := []rune(n.Content)
+	total := len(runes)
+	switch {
+	case args.Offset < 0 || (args.Offset > 0 && args.Offset >= total):
+		return "", nil, fmt.Errorf("offset %d is outside note %s, which is %d characters", args.Offset, n.ID, total)
+	case args.Length < 0:
+		return "", nil, fmt.Errorf("length %d is negative; note %s is %d characters", args.Length, n.ID, total)
+	}
+	length := args.Length
+	if length == 0 || length > maxNoteChars {
+		length = maxNoteChars
+	}
+	end := min(args.Offset+length, total)
+
 	v := viewOf(n)
-	v.Content = n.Content
-	v.Truncated = false
+	v.Content = string(runes[args.Offset:end])
+	v.Truncated = end < total
+	piece := args.Offset > 0 || end < total
+	if piece {
+		v.TotalChars = total
+		v.Offset = args.Offset
+		if end < total {
+			v.NextOffset = end
+		}
+	}
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s  %s  %s  %s\n", v.ID, v.ProjectID, v.SourceType, v.CreatedAt)
@@ -459,6 +534,13 @@ func (s *Server) toolGetNote(rc *call, raw json.RawMessage) (string, any, error)
 		if data, err := json.Marshal(v.Metadata); err == nil {
 			fmt.Fprintf(&b, "metadata: %s\n", data)
 		}
+	}
+	if piece {
+		fmt.Fprintf(&b, "characters %d to %d of %d", args.Offset, end, total)
+		if end < total {
+			fmt.Fprintf(&b, "; call get_note with offset %d for the rest", end)
+		}
+		b.WriteString("\n")
 	}
 	fmt.Fprintf(&b, "\n%s\n", v.Content)
 	return b.String(), v, nil

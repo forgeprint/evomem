@@ -21,9 +21,33 @@ type fixture struct {
 	Queries []struct {
 		Text string   `json:"text"`
 		Want []string `json:"want"`
+		Kind string   `json:"kind"`
 		Gap  string   `json:"gap"`
 	} `json:"queries"`
 }
+
+// kinds are the rows of the report. A query with no kind is one of
+// ADR-0043's and goes in one of the first two; a phase 13 query names the
+// gap it aims at (ADR-0045 §5).
+var kinds = []string{
+	"adr-0043", "adr-0043-absent",
+	"part-of-word", "identifier", "path", "typo", "extra-word",
+	"absent-shared-word", "absent-substring",
+}
+
+// kindOf is the row a query is reported in.
+func kindOf(kind string, want []string) string {
+	switch {
+	case kind != "":
+		return kind
+	case len(want) == 0:
+		return "adr-0043-absent"
+	default:
+		return "adr-0043"
+	}
+}
+
+func isAbsent(kind string) bool { return strings.Contains(kind, "absent") }
 
 func loadFixture(t *testing.T) fixture {
 	t.Helper()
@@ -50,10 +74,21 @@ func TestTheRecallFixtureIsWellFormed(t *testing.T) {
 			t.Errorf("note %q is empty", key)
 		}
 	}
+	known := map[string]bool{}
+	for _, k := range kinds {
+		known[k] = true
+	}
 	absent := 0
 	for _, q := range f.Queries {
 		if len(q.Want) == 0 {
 			absent++
+		}
+		kind := kindOf(q.Kind, q.Want)
+		if !known[kind] {
+			t.Errorf("query %q has an unknown kind %q", q.Text, q.Kind)
+		}
+		if isAbsent(kind) != (len(q.Want) == 0) {
+			t.Errorf("query %q: an absent kind wants nothing, and only an absent kind does", q.Text)
 		}
 		for _, key := range q.Want {
 			if _, ok := f.Notes[key]; !ok {
@@ -66,23 +101,23 @@ func TestTheRecallFixtureIsWellFormed(t *testing.T) {
 	}
 }
 
-// TestMeasureRecall compares full text with the hybrid on the fixture
-// against a real model. It needs one, so it runs only from
-// scripts/measure-recall.sh, never from ci.sh (ADR-0043 §7).
+// tally is one row of the report.
+type tally struct {
+	queries                 int
+	recallWords, recallBoth float64
+	mrrWords, mrrBoth       float64
+	hitsWords, hitsBoth     int
+	meaningOnly             int // of hitsBoth, found by meaning alone (ADR-0046)
+}
+
+// TestMeasureRecall compares full text with the hybrid on the fixture. The
+// hybrid needs a real model, so this runs only from scripts/measure-recall.sh,
+// never from ci.sh (ADR-0043 §7). With EVOMEM_MEASURE_WORDS=1 and no model it
+// measures full text alone, which is what phase 13 is about (ADR-0045 §5).
 func TestMeasureRecall(t *testing.T) {
 	url := os.Getenv("EVOMEM_MEASURE_EMBEDDING_URL")
-	if url == "" {
-		t.Skip("set EVOMEM_MEASURE_EMBEDDING_URL; see scripts/measure-recall.sh")
-	}
-	prefix, ok := os.LookupEnv("EVOMEM_MEASURE_QUERY_PREFIX")
-	if !ok {
-		prefix = embed.DefaultQueryPrefix
-	}
-	client, err := embed.New(embed.Config{
-		BaseURL: url, Model: os.Getenv("EVOMEM_MEASURE_MODEL"), QueryPrefix: prefix,
-	})
-	if err != nil {
-		t.Fatal(err)
+	if url == "" && os.Getenv("EVOMEM_MEASURE_WORDS") != "1" {
+		t.Skip("set EVOMEM_MEASURE_EMBEDDING_URL or EVOMEM_MEASURE_WORDS=1; see scripts/measure-recall.sh")
 	}
 
 	f := loadFixture(t)
@@ -96,129 +131,205 @@ func TestMeasureRecall(t *testing.T) {
 		}
 		keyOf[n.ID] = key
 	}
-	r, err := embed.Sweep(ctx, db, client, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.Embedded != len(f.Notes) {
-		t.Fatalf("embedded %d of %d notes", r.Embedded, len(f.Notes))
-	}
 
 	const k = 5
-	floor := DefaultMinSimilarity
-	if raw, ok := os.LookupEnv("EVOMEM_MEASURE_MIN_SIMILARITY"); ok {
-		if floor, err = strconv.ParseFloat(raw, 64); err != nil {
-			t.Fatalf("EVOMEM_MEASURE_MIN_SIMILARITY: %v", err)
-		}
-	}
 	words := New(db, nil, nil)
-	both := New(db, client, nil)
-	both.MinSimilarity = floor
 
-	vectors, err := db.Embeddings(ctx, client.Model(), database.EmbeddingScope{ProjectID: "fixture"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var report strings.Builder
-	fmt.Fprintf(&report, "model %s, %d dimensions, query prefix %q, floor %.2f\n",
-		client.Model(), len(vectors[0].Vector), prefix, floor)
-	fmt.Fprintf(&report, "%d notes, %d queries, top %d\n\n", len(f.Notes), len(f.Queries), k)
-	fmt.Fprintf(&report, "%-40s %-11s %-11s %-6s %-6s %s\n",
-		"query", "words r/rr", "hybrid r/rr", "want", "other", "gap")
-
+	// Everything below that needs a model is left out when there is none.
 	var (
-		recallWords, recallBoth, mrrWords, mrrBoth float64
-		answered                                   int
-		wantSims, otherSims, absentSims            []float64
-		absentWords, absentBoth                    int
+		client  *embed.Client
+		both    *Searcher
+		vectors []database.Embedding
+		prefix  string
+		floor   = DefaultMinSimilarity
 	)
-	for _, q := range f.Queries {
-		// Cosine of the query to the notes it wants, and to the best
-		// of the rest: the gap between the two is what a floor has to
-		// sit in.
-		qv, err := client.Query(ctx, q.Text)
+	if url != "" {
+		var ok bool
+		if prefix, ok = os.LookupEnv("EVOMEM_MEASURE_QUERY_PREFIX"); !ok {
+			prefix = embed.DefaultQueryPrefix
+		}
+		var err error
+		client, err = embed.New(embed.Config{
+			BaseURL: url, Model: os.Getenv("EVOMEM_MEASURE_MODEL"), QueryPrefix: prefix,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		unit, _ := unitLength(qv)
-		wanted := map[string]bool{}
-		for _, w := range q.Want {
-			wanted[w] = true
+		r, err := embed.Sweep(ctx, db, client, 0)
+		if err != nil {
+			t.Fatal(err)
 		}
-		bestWant, bestOther := math.Inf(-1), math.Inf(-1)
-		for _, v := range vectors {
-			var dot float64
-			for i, x := range v.Vector {
-				dot += float64(x) * unit[i]
+		if r.Embedded != len(f.Notes) {
+			t.Fatalf("embedded %d of %d notes", r.Embedded, len(f.Notes))
+		}
+		if raw, ok := os.LookupEnv("EVOMEM_MEASURE_MIN_SIMILARITY"); ok {
+			if floor, err = strconv.ParseFloat(raw, 64); err != nil {
+				t.Fatalf("EVOMEM_MEASURE_MIN_SIMILARITY: %v", err)
 			}
-			if wanted[keyOf[v.NoteID]] {
-				wantSims = append(wantSims, dot)
-				bestWant = math.Max(bestWant, dot)
-			} else {
-				bestOther = math.Max(bestOther, dot)
+		}
+		both = New(db, client, nil)
+		both.MinSimilarity = floor
+		if vectors, err = db.Embeddings(ctx, client.Model(), database.EmbeddingScope{ProjectID: "fixture"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var report strings.Builder
+	if client != nil {
+		fmt.Fprintf(&report, "model %s, %d dimensions, query prefix %q, floor %.2f\n",
+			client.Model(), len(vectors[0].Vector), prefix, floor)
+	} else {
+		fmt.Fprintf(&report, "no model: full text only\n")
+	}
+	fmt.Fprintf(&report, "%d notes, %d queries, top %d\n\n", len(f.Notes), len(f.Queries), k)
+	fmt.Fprintf(&report, "%-40s %-18s %-11s %-11s %-6s %-6s %s\n",
+		"query", "kind", "words r/rr", "hybrid r/rr", "want", "other", "gap")
+
+	rows := map[string]*tally{}
+	for _, kind := range kinds {
+		rows[kind] = &tally{}
+	}
+	var wantSims, otherSims, absentSims []float64
+
+	for _, q := range f.Queries {
+		kind := kindOf(q.Kind, q.Want)
+		row := rows[kind]
+		row.queries++
+
+		// Cosine of the query to the notes it wants, and to the best
+		// of the rest: the gap between the two is what a floor has to
+		// sit in.
+		bestWant, bestOther := math.NaN(), math.NaN()
+		if client != nil {
+			qv, err := client.Query(ctx, q.Text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			unit, _ := unitLength(qv)
+			wanted := map[string]bool{}
+			for _, w := range q.Want {
+				wanted[w] = true
+			}
+			bestWant, bestOther = math.Inf(-1), math.Inf(-1)
+			for _, v := range vectors {
+				var dot float64
+				for i, x := range v.Vector {
+					dot += float64(x) * unit[i]
+				}
+				if wanted[keyOf[v.NoteID]] {
+					wantSims = append(wantSims, dot)
+					bestWant = math.Max(bestWant, dot)
+				} else {
+					bestOther = math.Max(bestOther, dot)
+				}
 			}
 		}
 
 		if len(q.Want) == 0 {
-			absentSims = append(absentSims, bestOther)
-			hw := hits(t, words, q.Text, k)
-			hb := hits(t, both, q.Text, k)
-			absentWords += hw
-			absentBoth += hb
-			fmt.Fprintf(&report, "%-40s %-11s %-11s %-6s %6.3f %s\n", q.Text,
-				fmt.Sprintf("%d hits", hw), fmt.Sprintf("%d hits", hb), "-", bestOther, q.Gap)
+			hw, _ := hits(t, words, q.Text, k)
+			row.hitsWords += hw
+			hybrid := "-"
+			if both != nil {
+				absentSims = append(absentSims, bestOther)
+				hb, mo := hits(t, both, q.Text, k)
+				row.hitsBoth += hb
+				row.meaningOnly += mo
+				hybrid = fmt.Sprintf("%d hits", hb)
+			}
+			fmt.Fprintf(&report, "%-40s %-18s %-11s %-11s %-6s %s %s\n", q.Text, kind,
+				fmt.Sprintf("%d hits", hw), hybrid, "-", similarity(bestOther), q.Gap)
 			continue
 		}
-		otherSims = append(otherSims, bestOther)
-		answered++
+
 		rw, mw := score(t, words, q.Text, q.Want, keyOf, k)
-		rb, mb := score(t, both, q.Text, q.Want, keyOf, k)
-		recallWords += rw
-		recallBoth += rb
-		mrrWords += mw
-		mrrBoth += mb
-		fmt.Fprintf(&report, "%-40s %4.2f/%4.2f   %4.2f/%4.2f   %6.3f %6.3f %s\n",
-			q.Text, rw, mw, rb, mb, bestWant, bestOther, q.Gap)
-	}
-	n := float64(answered)
-	fmt.Fprintf(&report, "\nover the %d queries that want a note:\n", answered)
-	fmt.Fprintf(&report, "  recall@%d  words %.3f  hybrid %.3f\n", k, recallWords/n, recallBoth/n)
-	fmt.Fprintf(&report, "  MRR       words %.3f  hybrid %.3f\n", mrrWords/n, mrrBoth/n)
-	fmt.Fprintf(&report, "over the %d queries about nothing in the notes:\n", len(f.Queries)-answered)
-	fmt.Fprintf(&report, "  hits returned  words %d  hybrid %d\n", absentWords, absentBoth)
-
-	fmt.Fprintf(&report, "\nquery to note similarity\n")
-	fmt.Fprintf(&report, "  to a wanted note           %s\n", spread(wantSims))
-	fmt.Fprintf(&report, "  best unwanted, per query   %s\n", spread(otherSims))
-	fmt.Fprintf(&report, "  best, absent topic         %s\n", spread(absentSims))
-
-	// Every note in the fixture is about something different, so how
-	// similar two distinct notes get is a floor a duplicate threshold has
-	// to be above. Not the threshold itself: there are no true duplicates
-	// here to set it from.
-	var sims []float64
-	for i := range vectors {
-		for j := i + 1; j < len(vectors); j++ {
-			var dot float64
-			for x := range vectors[i].Vector {
-				dot += float64(vectors[i].Vector[x]) * float64(vectors[j].Vector[x])
-			}
-			sims = append(sims, dot)
+		row.recallWords += rw
+		row.mrrWords += mw
+		hybrid := "-"
+		if both != nil {
+			otherSims = append(otherSims, bestOther)
+			rb, mb := score(t, both, q.Text, q.Want, keyOf, k)
+			row.recallBoth += rb
+			row.mrrBoth += mb
+			hybrid = fmt.Sprintf("%4.2f/%4.2f", rb, mb)
 		}
+		fmt.Fprintf(&report, "%-40s %-18s %4.2f/%4.2f   %-11s %s %s %s\n",
+			q.Text, kind, rw, mw, hybrid, similarity(bestWant), similarity(bestOther), q.Gap)
 	}
-	fmt.Fprintf(&report, "  note to note, distinct     %s\n", spread(sims))
+
+	fmt.Fprintf(&report, "\nby kind, top %d\n", k)
+	fmt.Fprintf(&report, "%-20s %3s  %-22s %s\n", "kind", "n", "words", "hybrid")
+	for _, kind := range kinds {
+		row := rows[kind]
+		if row.queries == 0 {
+			continue
+		}
+		n := float64(row.queries)
+		if isAbsent(kind) {
+			hybrid := "-"
+			if both != nil {
+				hybrid = fmt.Sprintf("%d hits, %d by meaning alone", row.hitsBoth, row.meaningOnly)
+			}
+			fmt.Fprintf(&report, "%-20s %3d  %-22s %s\n", kind, row.queries,
+				fmt.Sprintf("%d hits", row.hitsWords), hybrid)
+			continue
+		}
+		hybrid := "-"
+		if both != nil {
+			hybrid = fmt.Sprintf("recall %.3f  MRR %.3f", row.recallBoth/n, row.mrrBoth/n)
+		}
+		fmt.Fprintf(&report, "%-20s %3d  %-22s %s\n", kind, row.queries,
+			fmt.Sprintf("recall %.3f  MRR %.3f", row.recallWords/n, row.mrrWords/n), hybrid)
+	}
+
+	if client != nil {
+		fmt.Fprintf(&report, "\nquery to note similarity\n")
+		fmt.Fprintf(&report, "  to a wanted note           %s\n", spread(wantSims))
+		fmt.Fprintf(&report, "  best unwanted, per query   %s\n", spread(otherSims))
+		fmt.Fprintf(&report, "  best, absent topic         %s\n", spread(absentSims))
+
+		// Every note in the fixture is about something different, so how
+		// similar two distinct notes get is a floor a duplicate threshold
+		// has to be above. Not the threshold itself: there are no true
+		// duplicates here to set it from.
+		var sims []float64
+		for i := range vectors {
+			for j := i + 1; j < len(vectors); j++ {
+				var dot float64
+				for x := range vectors[i].Vector {
+					dot += float64(vectors[i].Vector[x]) * float64(vectors[j].Vector[x])
+				}
+				sims = append(sims, dot)
+			}
+		}
+		fmt.Fprintf(&report, "  note to note, distinct     %s\n", spread(sims))
+	}
 
 	t.Log("\n" + report.String())
 }
 
-func hits(t *testing.T, s *Searcher, text string, k int) int {
+// similarity prints a cosine, or a dash when there was no model to take one.
+func similarity(x float64) string {
+	if math.IsNaN(x) {
+		return "     -"
+	}
+	return fmt.Sprintf("%6.3f", x)
+}
+
+// hits counts what a search returns, and how many of those were found by
+// meaning alone.
+func hits(t *testing.T, s *Searcher, text string, k int) (int, int) {
 	t.Helper()
 	h, err := s.Search(context.Background(), database.SearchQuery{Text: text, ProjectID: "fixture", Limit: k})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return len(h)
+	meaningOnly := 0
+	for _, x := range h {
+		if x.MeaningOnly {
+			meaningOnly++
+		}
+	}
+	return len(h), meaningOnly
 }
 
 func spread(xs []float64) string {

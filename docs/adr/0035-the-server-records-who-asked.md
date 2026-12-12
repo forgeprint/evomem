@@ -1,6 +1,6 @@
 # ADR-0035: the server records who asked
 
-**Status:** accepted · **Date:** 2026-10-10 · **Amends:** ADR-0010
+**Status:** accepted · **Date:** 2026-10-10 · **Amends:** ADR-0010 · **Amended by:** [ADR-0048](0048-operating-it.md) (the access log can be a file that keeps itself to 10 MB plus one older)
 
 ## Context
 

@@ -4572,3 +4572,300 @@ arka planda gömer; tekrarlar listelenir, insan siler. Dal `recall-quality`,
   (Dart ^3.14) çözemiyor; SDK yükseltilmedi, mobil kontrolleri GitHub CI.
 - Ders: yığılı PR'da alttaki birleşince üstekinin tabanı `main`'e
   çevrilmeden birleştirilmemeli.
+
+## 2026-12-11 — Faz 13 plana eklendi (context-mode incelemesi)
+
+- #31 (Faz 7–9) `main`'e squash ile birleşti (1d326dc). Faz 13'ün planı
+  `main`'den açılan `recall-without-model` dalında.
+- Kullanıcı `mksglu/context-mode`'u (Claude Code eklentisi, ELv2) incelememi
+  istedi. Büyük araç çıktısını yerel FTS5 dizinine koyup modele kısa parça
+  veriyor. Ana fikir Forgelore'un alanında; Evomem'e yalnızca arama ve uzun
+  not fikirleri uyuyor. Lisans ELv2 olduğu için kod, eşik ve metin alınmaz,
+  yalnızca fikir.
+- Alınan fikirler (kaynak: depo main `3fd9683e`, alt-ajan özeti; dosyalar
+  satır satır okunmadı): kelime ve trigram tablolarının RRF ile birleşmesi;
+  sonuç boşken `fts5vocab` üzerinden uzaklık ≤ 2 yazım düzeltmesi;
+  "herhangi bir kelime" eşleşmesi; uzun metni başlık sınırında parçalama.
+- Düzeltme: önceki cevabımda "trigram 0,087'yi iyileştirebilir" dedim, yanlış.
+  O kümenin sorguları kelime biçimi, eş anlamlı ve çeviri boşlukları için
+  yazıldı; trigram alt dize eşleştirir. Bu yüzden Faz 13 ölçüm kümesini
+  genişletmekle başlıyor.
+- Doğrulanan belgeler (2026-12-11): sqlite.org/fts5.html (trigram seçenekleri,
+  3 karakter alt sınırı, `fts5vocab`; §8 özet olarak okundu),
+  postgresql.org/docs/current/pgtrgm.html ve unaccent.html (ikisi de trusted),
+  code.claude.com/docs/en/mcp (MCP sonucu 25.000 token, 50.000 karakter
+  üstü dosyaya).
+- Kodda görülen: `get_note` notu kesmeden döndürüyor (`core/mcp/tools.go:446`);
+  gömmeye ilk 8.000 karakter gidiyor (`core/embed/index.go:17`); telefon
+  `content LIKE` ile arıyor (`notes_dao.dart:331`).
+- `durum.md`'deki "Go şema sürümü 6" bayattı, 7 yapıldı.
+
+### Açık
+
+- Faz 13'ün dört kararı: boş cevap sinyali, `get_note` sözleşmesi,
+  PostgreSQL yolu, telefonun kapsamı.
+- Madde 1a [SEN]: uzun bir `get_note` sonucunda istemcinin gerçekte ne
+  yaptığı denenmedi.
+
+## 2026-12-11 — Faz 13'ün kararları (ADR-0045)
+
+Kullanıcı dört kararın hepsinde önerileni seçti:
+
+- **Boş cevap:** tüm kelimeleri içeren not yoksa "herhangi biri" ile ikinci
+  tur; yanıt bunun yedek olduğunu söyler; yok-konu sorguları 0 sonuç vermek
+  zorunda, vermezse madde birleşmez. Yazım düzeltmesi bu fazdan çıktı
+  (PostgreSQL'de `fts5vocab` karşılığı yok).
+- **`get_note`:** en çok 20.000 karakter; üstünde ilk parça, toplam uzunluk
+  ve sıradaki `offset`; `offset` / `length` rune ile. 1a denemesi yalnızca
+  önceliği belirler.
+- **Trigram:** iki tarafta da katlamasız (SQLite `remove_diacritics` yok,
+  PostgreSQL `pg_trgm` ham metinde). IMMUTABLE sarmalayıcı reddedildi:
+  `unaccent` kuralları değişirse dizin sessizce bayatlar.
+- **Telefon:** kapsam dışı; `LIKE '%…%'` zaten alt dize araması.
+
+ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
+ölçüm tablosu madde madde eklenecek. Kod henüz yazılmadı.
+
+## 2026-12-11 — Faz 13 madde 0: ölçüm kümesi ve taban çizgisi
+
+- Belgeler commit edildi (531e190).
+- `recall.json`'a 3 not (yol ve tanımlayıcı taşıyan: launchd plist,
+  `schema.go`, `EVOMEM_STORE_DSN`) ve 24 sorgu eklendi. Sorguya `kind`
+  alanı geldi; türü olmayan sorgu ADR-0043'ün kümesi sayılıyor. Test bilinmeyen
+  türü ve "yok-konu türü ↔ boş want" tutarsızlığını reddediyor.
+- `TestMeasureRecall` modelsiz de koşuyor (`EVOMEM_MEASURE_WORDS=1`; betik
+  URL yoksa bunu kendisi açıyor) ve tür başına özet satırı basıyor.
+- Ölçüm (yerel imaj ve hacimle, loopback'e açılmış geçici Ollama; indirme
+  yok, ölçümden sonra durduruldu): tablo ADR-0045 §6'da.
+  - ADR-0043'ün sayıları üç yeni notla değişmedi: 0.087 / 0.696, yok-konu 0.
+  - Tam metin tanımlayıcı ve yolların çoğunu zaten buluyor (`unicode61`
+    `_`, `/`, `.`'da bölüyor); kaçırdığı yalnız kelime parçası.
+  - Modelle yeni türlerin hepsi bulunuyor, `kilitlen` hariç.
+  - **Hibrit, kelime ya da alt dize paylaşan 7 yok-konu sorgusunun 6'sına
+    toplam 8 not döndürüyor** (benzerlik 0.255–0.406). ADR-0043 §5'in "taban
+    boş cevabı vaat etmez" dediği sınır; Faz 13'ün kodundan önce var.
+- Sapma: "bir–iki harf uzak" yok-konu türü eklenmedi (yazım düzeltmesi
+  çıktığı için).
+
+### Açık
+
+- Kabul ölçütü "yok-konu sorguları her satırda 0" hibrit satırında bugün
+  zaten tutmuyor. Ölçüt "hiçbir madde hiçbir satıra not eklemez" mi olmalı,
+  yoksa taban ayrıca mı ele alınmalı — kullanıcıya soruldu.
+- Madde 2 ve 4 yalnızca modelsiz depoya yarıyor; bu, onları yapma kararını
+  etkileyebilir.
+
+## 2026-12-11 — Faz 13'ün kabul ölçütü
+
+- Kullanıcı önerileni seçti: ölçüt "yok-konu sorguları her satırda 0" değil,
+  "hiçbir madde yok-konu sorgularına not eklemez". Tam metin satırı 0'da
+  kalır, hibrit tabandaki 8 notu aşamaz. ADR-0045 §1 değişti (tarihli not
+  içinde), §6'ya sızıntının bu kaydın işi olmadığı eklendi.
+- Hibrit sızıntısı `plan.md`'de ayrı iş: "Plan dışı: anlam tabanı". Önce
+  karar: düzeltme denenecek mi, nasıl.
+
+## 2026-12-11 — Faz 13 madde 1b, 2, 4, 5: kod ve ölçüm
+
+- **1b, `get_note` parçaları** (014c7f1): en çok 20.000 karakter (rune),
+  `offset`/`length`; parça olduğunda metin kalanın nasıl isteneceğini
+  söylüyor. Dört test, beş mutasyon yakalandı.
+- **2, ikinci tur** (3e3f1a9). Sapma: ADR'de seçilen "herhangi bir kelime"
+  geçici bir değişiklikle ölçüldü — tam metinde ADR-0043 kümesi 0.087 →
+  0.217, ama kelime paylaşan yok-konu sorgularına **6 not** ekledi, yani
+  ölçütü geçemedi. Yerine "biri hariç hepsi", yalnız 3–8 farklı kelimelik ve
+  önek olmayan sorguda; isabetler `partial`, MCP metni bunu söylüyor, tam
+  eşleşme kısmi olanlarla karışmıyor. Fazla kelime satırı 0 → 1.0, yok-konu
+  0 → 0, hibrit 8 → 8. Altı mutasyonun altısı yakalandı. İki arka uçta test.
+- **4, trigram** (şema 8). SQLite'ta `notes_tri` (FTS5 `trigram`,
+  dış içerik, tetikleyiciler, `delete-all` ile doldurma, `RebuildIndex` onu da
+  dolduruyor); PostgreSQL'de `pg_trgm` + `gin_trgm_ops`, parça başına
+  `ILIKE` (EXPLAIN: dizin kullanılıyor; `trusted = t`). Gömülü SQLite'ta
+  trigram var (test edildi). Üç sapma, ADR-0045 §3'te:
+  - PostgreSQL 17 `ILIKE` `İ`'yi `i`'ye indiriyor, SQLite trigram
+    indirmiyor → SQLite tetikleyicileri `İ`'yi `i`'ye katlıyor. `I`/`ı`
+    iki tarafta da ayrı. Sorgu `ı`'yı koruyor (kelime dizini katlıyordu).
+  - Üçüncü RRF listesi değil: alt dize isabetleri kelime isabetlerinin
+    arkasına, yeniden eskiye eklenen tek sözcüksel liste. Kelime dizini
+    yalnız kısmi bulduysa alt dize isabetleri öne geçiyor ve kısmi değil.
+  - Parçacık (snippet) Go'da kesiliyor.
+  Ölçüm: modelsiz kelime parçası 0 → 1.0, tanımlayıcı 0.6 → 1.0, yol 0.75
+  → 1.0, ADR-0043 kümesi 0.087 → 0.152; hibrit 0.696 → 0.739, kelime parçası
+  0.667 → 1.0; yok-konu 0 / 8 değişmedi. Bedel: 5.000 sentetik notta SQLite
+  dosyası 5,8 → 12,3 MB. Dokuz mutasyon; ikisi kaçtı (sıralama testi
+  oluşturma sırasına bağlıydı → düzeltildi; `whole` süzgeci tekrar
+  ayıklamayla gereksizdi → silindi).
+- **5, uzun notlar**: sunucu deposu (`evomem_db-data`, geçici konteynerle,
+  salt okunur) 11 not, en uzunu 71 karakter; dizüstü dosyası 3 not, şema 6.
+  8.000'i geçen yok → madde kapandı. 5432'yi başka bir proje tuttuğu için
+  `evomem-db-1` başlatılamadı; ona dokunulmadı.
+
+### Açık
+
+- 1a [SEN]: gerçek istemcide 100.000 karakterlik `get_note`.
+- Push ve PR kullanıcı onayı bekliyor.
+- "Plan dışı: anlam tabanı" (hibrit sızıntısı) karar bekliyor.
+- `ILIKE`'ın başka yerel ayar / ICU altında Türkçe davranışı ölçülmedi.
+
+## 2026-12-11 — Faz 13: gözden geçirmeden iki düzeltme
+
+- **Kısa parça sızıntısı.** Alt dize sorgusu 3 harften kısa parçayı atıyordu;
+  `kahve mi`, `go webhook` gibi iki kelimelik yok-konu sorguları böylece tam
+  metinde 3 not aldı — §1'in reddettiği "bazı kelimeler" davranışı. Kümeye
+  üç sorgu eklendi (54 sorgu). Artık kısa parçası olan sorgu alt dize
+  dizinine hiç gitmiyor: tam metin 0. Hibritte bu üç sorgu Faz 13'ten önce
+  de (cc7f748, aynı küme) sonra da 3 not alıyor; toplam yok-konu 11 → 11.
+- **pg_trgm kurulamazsa.** Planda "depo açılır, arama söyler" yazıyordu ama
+  kod açılışı durduruyordu. Ölçüldü (17): `IF NOT EXISTS` kurulu eklentide
+  yetki sormuyor, yeni eklentide CREATE yetkisi istiyor — yani unaccent'i
+  başkası kurmuş bir şema-7 deposu dün açılıyordu, bu yapıyla açılmayacaktı.
+  Artık açılıyor; `SearchSubstring` `ErrSubstringOff` döndürüyor, recall
+  bunu günlüğe yazıp kelimelerle devam ediyor. PostgreSQL testi ve recall
+  testi, iki mutasyon yakalandı.
+- ADR-0045 §1 (kısmi isabetlerin sırası), §3 (başlık, kısa parça, pg_trgm
+  yolu), §7 ve `docs/api.md` buna göre düzeltildi; MCP başlığı "as a word of
+  its own" diyor.
+
+## 2026-12-11 — PR #32 ve anlam tabanı (ADR-0046)
+
+- Kullanıcı "sen seç, devam et" dedi: `recall-without-model` push edildi,
+  PR #32 açıldı (birleştirilmedi).
+- **Anlam tabanı.** Her sorgunun her nota benzerliği gerçek modelle döküldü
+  (54 sorgu × 28 not), kurallar çevrimdışı puanlandı: sabit eşik 0.28/0.30,
+  sorgunun benzerlik dağılımında z-skoru 2.0–3.5, medyandan uzaklık
+  0.10–0.15. Hiçbiri ayırmıyor: `kahve falı` 0.406 / z 3.67, doğru isabet
+  `shopping list` 0.261 / z 3.41. En iyi denge (z 2.5) 11 sızıntının 4'ünü
+  kesmek için recall'dan 0.11 kaybettiriyor; sunucu deposu 11 not olduğu için
+  göreli kurallar zaten taşınmaz. Taban 0.25'te kaldı (ADR-0043'te
+  kullanıcının seçtiği sayı).
+- **Karar: etiket.** `SearchHit.meaning_only` + `similarity`; `search_notes`
+  böyle bir cevaba "matching" demiyor, her isabete benzerliği yazıyor.
+  Gerçek yoldan ölçüldü: recall her satırda aynı, konusuz 11 isabetin 11'i
+  işaretli. Ölçüm raporu artık "N hits, M by meaning alone" diyor.
+- Dört mutasyon; benzerliği silen mutasyon derleme hatasıyla düştü, sıfıra
+  çeken mutasyonu test yakaladı.
+- Dal `meaning-only-hits`, #32'nin üstünde; PR #33 tabanı
+  `recall-without-model`.
+
+### Açık
+
+- Sızıntı giderilmedi, yalnızca işaretlendi. Bir yeniden sıralayıcı (ikinci
+  model) kendi kararı olur.
+- Faz 9'un kalanı ve Faz 10–12 kullanıcı kararıyla başlıyor.
+- #32'nin `flutter` kontrolü kırmızıydı: #32'den değil, `main`'den. #29
+  `very_good_analysis`'i 11.1.0'a çıkardı, o Dart ^3.14 istiyor; CI Flutter
+  3.47.5 / Dart 3.13.4'e sabitli, `pub get` düşüyor (1d326dc, 0f8a369 de
+  kırmızı). `main`'den ayrı dalda geri alındı, PR #34; yerelde pub get,
+  format, analyze ve 215 test geçti. Yerel SDK `test_api`'yi 0.7.12'ye
+  çözüyor (kilit 0.7.14) — yerel araç farkı, kilide işlenmedi.
+
+## 2026-12-12 — Faz 9–12 kararları, `main`'in CI'ı
+
+- **Kararlar (kullanıcı, hepsi önerilen seçenek):** Faz 9 Apple Notes tarifi
+  + GitHub bağlayıcısı; Faz 10 salt okunur küme önbelleği; Faz 11 mağaza yok;
+  Faz 12 yalnız `-race`, imaj GHCR. Homebrew/betik sorulmadı → betik.
+- **`main`'in `go` kontrolü de kırmızıydı:** `evomem serve` adresi dinlemeden
+  önce yazıyordu, test istemcisi bağlantı reddi alıyordu (bilinen "küçük,
+  ayrı" madde). `api.Server` `Listen`/`Serve` diye bölündü, satır dinledikten
+  sonra yazılıyor; testler port 0 ile başlıyor ve `:0` diyen satırı
+  reddediyor (eski kodla her seferinde kırmızı). #34'e eklendi.
+- Sıra: Faz 9 → 12 → 10 → 11; mobil işler #34'ün geri alması dalda olduğu
+  için yerel SDK'yla koşabiliyor. Mobilde "bitti" = CI yeşil (yerel SDK
+  sabitli olan değil; kilit dosyasındaki yerel değişiklikler işlenmez).
+
+## 2026-12-12 — Faz 9: GitHub bağlayıcısı, Apple Notes tarifi (ADR-0047)
+
+- **Yolda bulunan hata:** `connect.Run` her öğeyi `Create` ediyordu, Jira
+  imleci tam okumada boşa dönüyordu → her `pull-sources` bütün sorguyu bir
+  kez daha kopyalıyordu. Artık puller öğenin adresini `source_ref` olarak
+  koyuyor; `Run` aynı kaynak + proje + adreste not varsa: değişmemişse
+  dokunmuyor (onay kalıyor), değişmişse yerinde güncelliyor ve yeniden
+  tainted yapıyor. `NoteBySourceRef` iki arka uçta (json_extract /
+  `::jsonb ->>`), dizinsiz tarama. Eski Jira kopyaları `source_ref`'siz
+  kalıyor; bir sonraki çekiş her issue için bir not daha ekler, sonra
+  güncellenir.
+- **GitHub:** `GET /repos/{o}/{r}/issues`, `state=all&sort=updated&
+  direction=asc&per_page=100&since=<imleç>`, `link` başlığındaki `next`,
+  en çok 20 sayfa, başka hosta giden bağlantı reddediliyor (token sızmasın),
+  `403/429` + `x-ratelimit-remaining: 0` → sıfırlanma zamanıyla hata.
+  Belgeler docs.github.com'dan 2026-12-12'de okundu (bir alt ajan,
+  sayfa adresleri ADR'de). `since`'in kapsayıcı olup olmadığı belgede
+  yok; güncelleme kuralı bunu zararsız kılıyor.
+- CLI (`-add github`, adres varsayılanı api.github.com), sunucu
+  (`connect.Pullers()` tek yerde), panelde Jira/GitHub seçimi (widget
+  testi). Dart `knownSourceTypes`'a `mobile`, `markdown`, `github`.
+- **Apple Notes:** `docs/api.md`'de tarif. Apple'ın sayfalarından
+  doğrulananlar: Show in Share Sheet, girdi türleri, Get Contents of URL
+  (POST, Request Body File), iCloud Sync. Doğrulanamayanlar "unchecked":
+  Headers alanı, Notes'un paylaşımda ne gönderdiği.
+- Mutasyon: sekiz; biri kaçtı (başka host testi çözülemeyen bir adres
+  kullanıyordu, istek zaten düşüyordu) → ikinci gerçek test sunucusuyla
+  token'ın gitmediği doğrulanıyor.
+- **Hata (benim):** yeni CLI testi `withStore` olmadan yazıldı ve bir kez
+  gerçek `~/.evomem/evomem.db`'ye yazdı: bir test bağlantısı eklendi ve
+  dosya bu dalın şemasına (8) göçtü; önceki sürümü bakılmadan geçti,
+  bilinmiyor. Notlar (3) yerinde. Önce yedek alındı
+  (scratchpad'de `evomem-local-backup-20261212.db`), test bağlantısı
+  `connect -remove` ile silindi, test düzeltildi. Şema 8'de kaldı: eski bir
+  ikili (şema < 8) bu dosyayı artık açmayabilir. Kullanıcıya bildirildi.
+
+## 2026-12-12 — Faz 12 başladı: `-race` taraması
+
+- `go test -race ./...` (yerel, ~23 sn): tek yarış, `core/api`
+  `TestListenAndServeStopsOnContextCancel` — test `Addr()`'ı okurken başka
+  goroutine `Listen` içinde yazıyordu (main'de de var). Test artık önce
+  `Listen`, sonra `Serve`; yarış yok, tüm paketler temiz.
+- Açık: `-race` için ADR (ADR-0001 CGO_ENABLED=0 ile ilişkisi resmi Go
+  belgesinden doğrulanmalı — linux'ta `-race` cgo ister mi?), CI'ya
+  eklenmesi, PostgreSQL testleri CI'da, yedek/geri yükleme tarifi, erişim
+  günlüğü döndürme, GHCR iş akışı, kurulum betiği. Sonra Faz 10, 11.
+
+## 2026-12-12 — Faz 12 tamam (ADR-0048)
+
+- **`-race`:** Linux'ta cgo + C derleyici ister (go.dev race_detector
+  sayfası) → `ci.sh`'a değil, `scripts/test-race.sh` + CI'da ayrı `race`
+  işi. Gönderilen her şey `CGO_ENABLED=0` kaldı. Tek yarış testteydi (önceki
+  not). Yeni log dosyasındaki kilidi silen mutasyon düz testte görünmez,
+  `-race` altında 7 hata.
+- **PostgreSQL CI'da:** ayrı `postgres` işi, `test-postgres.sh` olduğu gibi.
+- **Log:** compose'daki her servise `x-logging` (json-file, 10m×3; Docker
+  varsayılanı sınırsız). launchd dosyayı bir kez açtığı için newsyslog işe
+  yaramaz → `EVOMEM_ACCESS_LOG=<yol>`: süreç 10 MB'da `.1`'e taşır; plist
+  bunu kullanıyor. journald kendi kırpıyor.
+- **Yedek:** `pg_dump -Fc` + `pg_restore --clean --if-exists --no-owner`,
+  geçici `postgres:17-alpine` üzerinde gerçek evomem deposuyla denendi
+  (yedek sonrası eklenen not geri yüklemede gitti; boş veritabanına geri
+  yükleme tüm notları ve kelime parçası aramasını getirdi). Kayıtlar
+  (`/data`) kopyası denenmedi.
+- **İmaj:** `image.yml`, yalnız `v*` etiketinde, GHCR, amd64+arm64,
+  provenance. Action'lar commit'e sabit, girdiler her birinin `action.yml`'ından
+  okundu. Dockerfile derleme aşaması `$BUILDPLATFORM`'da çapraz derliyor;
+  yerelde iki platform derlendi, amd64 imajı x86_64 çalıştırdı. **İş akışı
+  hiç koşmadı.**
+- **Kurulum:** `scripts/install.sh` (SHA256SUMS'ta yoksa ya da tutmazsa
+  reddeder), `scripts/test-install.sh` sahte sürümle çevrimdışı, `ci.sh`
+  içinde. v0.1.1'e karşı gerçekten kuruldu. `releases/download/<tag>/`
+  URL'si GitHub belgesinde yok; v0.1.1 indirmesiyle doğrulandı.
+- **Yolda bulunan güvenlik hatası (şablonlar):** `scripts/evomem.plist` ve
+  `evomem.service` sırları dosya yolu olarak veriyordu
+  (`EVOMEM_TELEGRAM_SECRET=~/.evomem/telegram_secret`), ama kod hiçbirini
+  dosyadan okumuyor → yol dizgisinin kendisi sır oluyordu, tahmin edilebilir.
+  `EVOMEM_INGEST_TOKEN` hiçbir yerde okunmuyor (artık `EVOMEM_API_TOKEN`).
+  Düzeltme: değerler boş (boş sır = uç nokta kapalı, ADR-0010), açıklama
+  eklendi. Bu şablonla kurulmuş bir sunucu varsa sırları değiştirilmeli.
+- Açık: v0.2.0 etiketi [SEN]; GHCR paketini public yapmak [SEN].
+
+## 2026-12-12 — Faz 10 tamam: kümelerin salt okunur kopyası (ADR-0049)
+
+- `ClusterService.listKept/getKept`: sunucu yanıt verirse yanıtı
+  `cluster_cache`'e (telefon şeması 7, eklemeli) yazar; **hiç yanıt yoksa**
+  (bağlantı yok/zaman aşımı → `ClusterFailure.noAnswer`) kopyayı tarihiyle
+  döndürür. 401/500 gibi bir ret kopyayla örtülmez. Anahtar = sunucu adresi
+  + yol (başka sunucunun ya da projenin kopyası gösterilmez). Düzenleme
+  yanıtı kopyayı günceller, silme unutur.
+- Ekranlar: "Offline: …" uyarısı + zaman; Rename/Delete/Take out kapalı.
+- Testler: 7 servis/disk testi, 2 widget testi, v3→v7 göç testi; 4 mutasyon
+  yakalandı. 225 Flutter testi geçiyor.
+- Bedeller ADR'de: üçüncü taraf metin telefonda kalıcı, kopya eskiyebilir,
+  hiç açılmamış grubun ayrıntısı yok, süre dolumu yok.
+- Plan: çakışma kuralı ve çekme sınırı kutuları gerekçesiyle üstü çizildi.
+- Açık: gerçek telefonda uçak modunda deneme [SEN].

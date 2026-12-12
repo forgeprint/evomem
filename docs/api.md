@@ -54,6 +54,7 @@ paragraph, because the list is what the process actually serves.
 | `EVOMEM_TELEGRAM_SECRET` + `EVOMEM_TELEGRAM_PROJECT` | `POST /telegram/webhook` |
 | `EVOMEM_JIRA_SECRET` | `POST /jira/webhook` |
 | `EVOMEM_JIRA_PROJECT` | overrides the issue's own project key (normally unset) |
+| `EVOMEM_ACCESS_LOG` | where the line per request goes: unset is stderr, `off` is nowhere, a path is a file of its own that moves aside to `.1` past 10 MB ([ADR-0048](adr/0048-operating-it.md)) |
 | `EVOMEM_ADDR` | where to listen |
 | `EVOMEM_DB` | the store |
 
@@ -90,6 +91,44 @@ arrived under the user's own token carrying what the user dictated.
 *Get Contents of URL* → Method `POST`, Headers `Authorization: Bearer <token>`
 and `Content-Type: text/plain`, Request Body `File`, and pass the dictated or
 selected text. Put the project in the URL's query string.
+
+### From Apple Notes
+
+Apple Notes has no API to pull from, so a Shortcut sends the note instead
+([ADR-0047](adr/0047-github-pull-source-and-pulled-items-update.md) §3). It
+arrives as `source: shortcut`, under your token, untainted.
+
+**Not tried on a device yet.** Each step below is marked either with the Apple
+page it comes from (read 2026-12-12) or as unchecked.
+
+1. Make a new shortcut. Open **Details** and turn on **Show in Share Sheet**.
+   A new action appears at the start of the shortcut: it defines the input
+   the shortcut accepts. Limit it to **Text** and **Rich text**.
+   — *Launch a shortcut from another app*, and *Limit the input for a
+   shortcut*, in the Shortcuts User Guide.
+2. Add **Get Contents of URL**, with your server's address plus
+   `/ingest?project=<project>` as the URL. Tap **Show More** and set the
+   method to **POST**. Set **Request Body** to **File**, and give it the
+   shortcut's input. — *Request your first API*.
+3. Add two headers: `Authorization: Bearer <token>` and
+   `Content-Type: text/plain`. — **Unchecked.** Apple's pages do not describe
+   a headers field. Without the `Authorization` header the answer is `401`.
+4. In Notes, open a note, tap **Share** and pick the shortcut. —
+   **Unchecked.** Apple's pages neither say that Notes offers its notes to a
+   shortcut nor what type it sends. If rich text arrives as HTML, the note is
+   stored as that HTML.
+5. Turn on **iCloud Sync** in Shortcuts to have the shortcut on every device
+   signed in to the same Apple Account. — *Sync shortcuts*.
+
+The phone has to reach the server. From outside your network that means the
+tunnel in `durum.md`.
+
+Pages, at support.apple.com/guide/shortcuts/:
+
+- `run-a-shortcut-from-another-app-apd163eb9f95`
+- `limit-the-input-for-a-shortcut-apd8195f96d6`
+- `request-your-first-api-apd58d46713f`
+- `sync-shortcuts-apdb3a4240b0`
 
 ## POST /telegram/webhook
 
@@ -155,6 +194,30 @@ curl -X POST http://127.0.0.1:8765/jira/webhook \
 The `sed` matters: some OpenSSL builds print `SHA2-256(stdin)= <hex>` and
 others print the hex alone, so taking a fixed field gives an empty signature
 and a puzzling 403.
+
+## Pulling from Jira and GitHub
+
+A webhook is a source pushing to this server; a pull is this server asking a
+source, when a person says so: `evomem pull-sources`, or **Sync now** under Sources in the
+panel ([ADR-0025](adr/0025-pull-connectors.md)). Connect once; the token is
+read from stdin and sealed with `EVOMEM_SECRET_KEY`:
+
+```sh
+evomem connect -add jira -project evomem -url https://you.atlassian.net \
+  -account you@example.com -query 'project = EVO ORDER BY updated DESC'
+evomem connect -add github -project evomem -query forgeprint/evomem
+```
+
+GitHub pulls the repository's issues and pull requests, updated since the
+last pull. `-url` names a GitHub Enterprise host and defaults to
+`https://api.github.com`. A fine-grained token with read access to the
+repository's issues and pull requests is enough.
+
+Each item becomes one note, marked as third-party content. Its address is
+kept as `source_ref`, so pulling the same item again updates that note
+instead of adding a copy. A changed item is marked unread again; an
+unchanged one keeps an endorsement
+([ADR-0047](adr/0047-github-pull-source-and-pulled-items-update.md)).
 
 ## Third-party content is marked
 
@@ -414,7 +477,13 @@ here on the next sync, every time (ADR-0033).
 
 ## Searching by meaning
 
-`GET /notes?q=` and the MCP tool `search_notes` search by words. With
+`GET /notes?q=` and the MCP tool `search_notes` search by words: every word,
+or, when no note holds every one, all but one of three to eight words, with
+the hit marked `"partial": true`
+([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §1). After
+those come notes that hold every word only inside a longer one (`veritaban`
+in `Veritabanı`, `secret_tok` in `secret_token`), newest first; a query with a
+part under three characters skips this step (§3). With
 `EVOMEM_EMBEDDING_URL` set they search by meaning as well, and merge the two
 rankings by reciprocal rank fusion
 ([ADR-0043](adr/0043-semantic-search-beside-full-text.md)):
@@ -432,6 +501,12 @@ still answer with nothing. On the fixture it measured, all four such searches
 did; the closest came to 0.245. That is 25 notes. In a larger store the
 closest unrelated note comes closer, so some of those searches will return a
 note or two, and an empty answer is likelier than before but not promised.
+
+A hit found by meaning alone, sharing no word with the query, carries
+`"meaning_only": true`; every hit found by meaning carries its
+`"similarity"`. Absent topics that share a word with a note do come back,
+and the mark is how a reader tells them apart: no floor does
+([ADR-0046](adr/0046-a-hit-found-by-meaning-alone-is-marked.md)).
 
 The request is `POST {url}/v1/embeddings` with `model` and `input`, and
 nothing else, because OpenAI's schema refuses a field it does not know.

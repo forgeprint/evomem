@@ -24,7 +24,7 @@ notes, it changes nothing a note says, and deleting it undoes it
 | Tool | Arguments | Returns |
 | - | - | - |
 | `search_notes` | `query`, and optionally `project_id`, `source_type`, `prefix`, `limit` | matching notes, best first, with the matching stretch marked; with a model configured, also notes that match by meaning ([below](#searching-by-meaning)) |
-| `get_note` | `id` | one note in full, uncut |
+| `get_note` | `id`, and optionally `offset`, `length` | one note: whole up to 20,000 characters, otherwise in pieces with `total_chars` and the next `offset` |
 | `get_project_context` | `project_id`, and optionally `source_type`, `limit`, `offset` | the project's notes, newest first, with `total` and the next `offset` |
 | `list_projects` | none | every project with notes, a count, and when the newest was written |
 | `propose_note` | `project_id`, `content`, and optionally `reason`, `tainted` | a proposal id, and `"remembered": false` |
@@ -43,8 +43,18 @@ A person sees and edits the same clusters with `evomem clusters` and in the
 app.
 
 `query` is not a query language: operators and punctuation are stripped and
-every word has to appear. All results are bounded, and a note cut at 2000
+every word has to appear. When no note holds every one, a query of three to
+eight words comes back with the notes that hold all but one, each marked
+`partial` and the text saying so ([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §1).
+Part of a word is found too: `veritaban` finds `Veritabanı` (§3). All results are bounded, and a note cut at 2000
 characters is flagged `truncated` with a pointer to `get_note`.
+
+A note longer than 20,000 characters (a Markdown file can be up to 4 MiB)
+comes from `get_note` in pieces: each says `characters A to B of N` and the
+offset to ask for next, and carries `total_chars`, `offset` and
+`next_offset`. Offsets and lengths count characters, not bytes. A note that
+fits comes whole, with none of these
+([ADR-0045](adr/0045-recall-without-a-model-and-long-notes.md) §2).
 
 ## Configuring a client
 
@@ -205,7 +215,10 @@ than failing it. A note has to be similar enough to count
 (`EVOMEM_EMBEDDING_MIN_SIMILARITY`, 0.25 by default), so that a search about
 something nobody wrote can still come back empty and mean "not in memory".
 That is likelier, not promised: in a large store an unrelated note can come
-close enough. See [api.md](api.md#searching-by-meaning) and
+close enough. A note that shares no word with the query is marked
+`meaning_only`, with its `similarity`, and the text says it may not be about
+the query ([ADR-0046](adr/0046-a-hit-found-by-meaning-alone-is-marked.md)).
+See [api.md](api.md#searching-by-meaning) and
 [ADR-0043](adr/0043-semantic-search-beside-full-text.md).
 
 `evomem mcp` on a laptop reads the same variable. The compose file's model is

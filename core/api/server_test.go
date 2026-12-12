@@ -420,21 +420,24 @@ func TestListenAndServeStopsOnContextCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Listen before serving: Addr is only settled once it returns, and
+	// reading it from here while another goroutine binds is a data race.
+	if err := s.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	addr := s.Addr()
+	if strings.HasSuffix(addr, ":0") {
+		t.Fatalf("Addr is %s after Listen; want the port the kernel chose", addr)
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- s.ListenAndServe(ctx) }()
+	go func() { done <- s.Serve(ctx) }()
 
-	// Wait for the listener, then check the reported address works.
-	var resp *http.Response
-	for i := 0; i < 100; i++ {
-		resp, err = http.Get("http://" + s.Addr() + "/healthz")
-		if err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	// The listener is bound, so the first request waits rather than fails.
+	resp, err := http.Get("http://" + addr + "/healthz")
 	if err != nil {
-		t.Fatalf("the server never answered on %s: %v", s.Addr(), err)
+		t.Fatalf("the server never answered on %s: %v", addr, err)
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

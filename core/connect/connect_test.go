@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/forgeprint/evomem/shared/database"
 	"github.com/forgeprint/evomem/shared/models"
@@ -259,4 +260,62 @@ func TestRunSkipsAModelKey(t *testing.T) {
 		t.Fatalf("an unknown source should still fail: %+v", result)
 	}
 	_ = unknown
+}
+
+func pulledNote(ref, content string) *models.Note {
+	n := note(content)
+	n.SetMeta(database.MetaSourceRef, ref)
+	n.SetMeta("jira_status", "In Progress")
+	return n
+}
+
+// A second pull of the same item updates the note it made, rather than
+// storing a copy each time (ADR-0047).
+func TestRunUpdatesAnItemItPulledBefore(t *testing.T) {
+	db, key := store(t)
+	ctx := context.Background()
+	connect(t, db, key, "jira")
+	const ref = "https://example.invalid/browse/EVO-12"
+
+	pull := func(n *models.Note) {
+		t.Helper()
+		if _, err := Run(ctx, db, key, map[string]Puller{"jira": &fakePuller{notes: []*models.Note{n}}}, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pull(pulledNote(ref, "EVO-12: sync worker"))
+	first, _ := db.List(ctx, database.ListOptions{ProjectID: "evomem"})
+	if len(first) != 1 {
+		t.Fatalf("%d notes after the first pull", len(first))
+	}
+
+	// The same item again: nothing new.
+	pull(pulledNote(ref, "EVO-12: sync worker"))
+	if again, _ := db.List(ctx, database.ListOptions{ProjectID: "evomem"}); len(again) != 1 {
+		t.Fatalf("%d notes after pulling the same item twice", len(again))
+	}
+
+	// A person read it and stands behind it; an unchanged pull keeps that.
+	n, _ := db.Get(ctx, first[0].ID)
+	n.Endorse(time.Now())
+	if err := db.Update(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+	pull(pulledNote(ref, "EVO-12: sync worker"))
+	if n, _ := db.Get(ctx, first[0].ID); n.Tainted() {
+		t.Error("an unchanged pull undid the endorsement")
+	}
+
+	// The item changed at the source: same note, new words, tainted again.
+	pull(pulledNote(ref, "EVO-12: sync worker, retried"))
+	after, _ := db.List(ctx, database.ListOptions{ProjectID: "evomem"})
+	if len(after) != 1 || after[0].ID != first[0].ID {
+		t.Fatalf("after a change: %d notes, want the one note updated", len(after))
+	}
+	if after[0].Content != "EVO-12: sync worker, retried" {
+		t.Errorf("content %q", after[0].Content)
+	}
+	if !after[0].Tainted() {
+		t.Error("changed third-party text is not marked as unread")
+	}
 }

@@ -12,7 +12,7 @@ import (
 // Unlike a derived index, this file is the only copy of the user's notes: a
 // version it does not recognise is an error the caller has to see, never a
 // reason to start again.
-const schemaVersion = 7
+const schemaVersion = 8
 
 // The schema. Two things in it are worth explaining.
 //
@@ -69,6 +69,19 @@ CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
 -- the folded text, because an external-content delete has to name exactly
 -- what was indexed.
 ` + ftsTriggers + `
+
+-- Schema 8: part of a word. A second external-content index over the same
+-- column, split into trigrams, so that veritaban finds Veritabanı and
+-- secret_tok finds secret_token (ADR-0045 §3). ı stays ı. İ becomes i,
+-- because PostgreSQL's ILIKE lowers it to i and the two have to agree;
+-- the tokenizer folds every other capital itself.
+CREATE VIRTUAL TABLE IF NOT EXISTS notes_tri USING fts5(
+	content,
+	content='notes',
+	content_rowid='rowid',
+	tokenize='trigram'
+);
+` + triTriggers + `
 
 -- Schema 2: what the sync engine needs.
 
@@ -231,6 +244,46 @@ CREATE TRIGGER IF NOT EXISTS notes_fts_update AFTER UPDATE ON notes BEGIN
 END;
 `
 
+// triTriggers keep notes_tri in step with notes, as ftsTriggers do notes_fts,
+// with İ folded to i (see schemaSQL). One letter onto one letter, so every
+// offset stays where it was.
+const triTriggers = `
+CREATE TRIGGER IF NOT EXISTS notes_tri_insert AFTER INSERT ON notes BEGIN
+	INSERT INTO notes_tri(rowid, content) VALUES (new.rowid, replace(new.content, 'İ', 'i'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS notes_tri_delete AFTER DELETE ON notes BEGIN
+	INSERT INTO notes_tri(notes_tri, rowid, content)
+		VALUES ('delete', old.rowid, replace(old.content, 'İ', 'i'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS notes_tri_update AFTER UPDATE ON notes BEGIN
+	INSERT INTO notes_tri(notes_tri, rowid, content)
+		VALUES ('delete', old.rowid, replace(old.content, 'İ', 'i'));
+	INSERT INTO notes_tri(rowid, content) VALUES (new.rowid, replace(new.content, 'İ', 'i'));
+END;
+`
+
+// refillSubstrings empties the substring index and fills it from notes,
+// folded as the triggers fold. Not 'rebuild', which would read the content
+// unfolded, for the reason refillIndex gives.
+const refillSubstrings = `
+INSERT INTO notes_tri(notes_tri) VALUES('delete-all');
+INSERT INTO notes_tri(rowid, content) SELECT rowid, replace(content, 'İ', 'i') FROM notes;
+`
+
+// addSubstrings fills the substring index schema 8 introduced. The table and
+// its triggers are declarative and already exist when this runs; the notes
+// written before it do not reach the index until it is filled. Nothing to do
+// on PostgreSQL, whose index is built by CREATE INDEX.
+func addSubstrings(ctx context.Context, tx *txn) error {
+	if tx.dialect == dialectPostgres {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, refillSubstrings)
+	return err
+}
+
 // refillIndex empties the full-text index and fills it again from notes,
 // folded the way the triggers fold.
 //
@@ -323,6 +376,12 @@ func (d *DB) createSchema(ctx context.Context) error {
 				return fmt.Errorf("database: creating the search index: %w\n%s", err, stmt)
 			}
 		}
+		for _, stmt := range postgresSubstringSchema {
+			if _, err := d.write.ExecContext(ctx, stmt); err != nil {
+				d.substringOff = fmt.Errorf("%w: %v", ErrSubstringOff, err)
+				break
+			}
+		}
 		return nil
 	}
 	if _, err := d.write.ExecContext(ctx, schemaSQL); err != nil {
@@ -346,6 +405,7 @@ var migrations = []func(context.Context, *txn) error{
 	addConnections, // 4 -> 5
 	nil,            // 5 -> 6: the declarative schema was the whole change
 	foldDotlessI,   // 6 -> 7: ı in the index; note_embeddings is declarative
+	addSubstrings,  // 7 -> 8: the trigram index is declarative; this fills it
 }
 
 // addConnections creates the table ADR-0025 introduced.
@@ -461,7 +521,7 @@ func (d *DB) RebuildIndex(ctx context.Context) error {
 	if d.write.dialect == dialectPostgres {
 		return nil
 	}
-	_, err := d.write.ExecContext(ctx, refillIndex)
+	_, err := d.write.ExecContext(ctx, refillIndex+refillSubstrings)
 	if err != nil {
 		return fmt.Errorf("database: rebuilding the index: %w", err)
 	}

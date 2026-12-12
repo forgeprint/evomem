@@ -147,7 +147,8 @@ Dış protokol ayrıntıları yazılmadan önce resmi belgeden doğrulanır.
 - [ ] ADR-0017 satır 58 bayat (`@v7` → SHA'ya sabitli); değişiklik notu **[SEN]**
 - [x] `README.md` ve `docs/mcp.md`: beş küme aracı; README'de sync'in yönü ve
       `evomem mcp`'nin `EVOMEM_STORE_DSN` ile PostgreSQL açabildiği
-- [ ] **[SEN]** PR #25'i oku ve birleştir
+- [x] **[SEN]** PR #25'i oku ve birleştir (birleşti; Faz 7–9 ise #31 ile
+      2026-12-11'de `main`'e girdi)
 - [ ] **[SEN]** Tünel + gerçek Telegram botu, gerçek Jira, uzak PostgreSQL
       (`sslmode=require`) denemesi; sonuç "Doğrulama kaydı"na
 
@@ -194,7 +195,12 @@ siler.
 ## Faz 9: Kaynaklar
 Önce karar: hangi kaynak önce. Apple Notes'un genel bir bulut API'si yok
 (ADR-0025), yol Shortcuts → `/ingest`.
-- [ ] Apple Notes: Shortcuts tarifi + `source_type`, belgesiyle
+**Karar verildi (2026-12-12, kullanıcı):** Apple Notes için Shortcuts tarifi
+yazılır (deneme [SEN]); ikinci çekme bağlayıcısı **GitHub** (issue/PR).
+- [x] Apple Notes: Shortcuts tarifi — 2026-12-12, `docs/api.md` "From Apple
+      Notes" (ADR-0047 §3). Sapma: yeni `source_type` yok, `shortcut` kalıyor.
+      Apple'ın sayfaları başlık (Headers) alanını ve Notes'un paylaşımı
+      vermesini belgelemiyor → tarifte "unchecked"; cihazda deneme **[SEN]**
 - [x] Markdown içe aktarma ve dışa aktarma komutu — `evomem import` /
       `evomem export` (ADR-0044); ilk kaynak olarak bu seçildi. Sapma:
       onaylanan planda "yalnızca daha yeniyse" vardı. Uygulamada dosyanın
@@ -202,18 +208,31 @@ siler.
       zamanla tarihleniyor (senkron için). Silinen notun dosyası atlanıyor
       (kullanıcı kararı); `-tainted` her dosyayı yabancı sayıyor (kullanıcı
       kararı)
-- [ ] İkinci çekme bağlayıcısı (`core/connect` bugün yalnızca Jira)
+- [x] İkinci çekme bağlayıcısı — 2026-12-12, **GitHub** (issue + PR,
+      `-query owner/repo`), CLI, sunucu ve panel (ADR-0047). Yolda bulunan
+      hata da düzeldi: her çekiş her öğeyi yeniden kopyalıyordu; artık
+      `source_ref` ile aynı not güncelleniyor. Gerçek token'la deneme **[SEN]**
 - [ ] Toplu onayı yeniden ölç (ADR-0021); gerçek `tainted` notlar birikince
 
 ## Faz 10: Küme sync
 Önce karar: ADR-0012 ve ADR-0024'ün değişikliği (küme sunucu → istemci),
 ADR-0034'ün sınırı.
-- [ ] Kümelerin telefona inmesi ve çevrimdışı görünmesi
-- [ ] Telefonda düzenlenen kümenin çakışma kuralı
-- [ ] Telefonun proje ya da tarih sınırıyla çekmesi
+**Karar verildi (2026-12-12, kullanıcı):** telefonda **salt okunur önbellek**.
+Düzenleme yalnız çevrimiçi kalır, çakışma kuralı gerekmez; çekme sınırı yok
+(depo 11 not).
+- [x] Kümelerin telefona inmesi ve çevrimdışı görünmesi — 2026-12-12
+      (ADR-0049): son yanıtların salt okunur kopyası, `cluster_cache`
+      (şema 7); yalnız sunucu hiç yanıt vermezse, tarihli uyarıyla, düzenleme
+      kapalı. Gerçek telefonda uçak modunda denenmedi **[SEN]**
+- [-] ~~Telefonda düzenlenen kümenin çakışma kuralı~~ — gerekmiyor:
+      düzenleme yalnız çevrimiçi (ADR-0049)
+- [-] ~~Telefonun proje ya da tarih sınırıyla çekmesi~~ — gerekmiyor: kopya
+      yalnız açılmış olanı tutar, depo 11 not (ADR-0049)
 
 ## Faz 11: Mobil ürünleşme
 Önce karar: mağaza dağıtımı isteniyor mu (TestFlight / Play).
+**Karar verildi (2026-12-12, kullanıcı):** **mağaza yok**, kişisel kurulum
+(Xcode / adb). Release imzası kullanıcının yerel anahtarı.
 - [ ] Türkçe l10n (`app_tr.arb`); l10n dışındaki ~50 `Text` sabiti
 - [ ] Kalan dokuz ekranda `meetsGuideline` testleri
 - [ ] **[SEN]** Gerçek telefonda deneme
@@ -225,8 +244,118 @@ ADR-0034'ün sınırı.
 ## Faz 12: İşletme ve dağıtım
 Önce karar: CI'a `-race` / staticcheck eklemek (ADR-0001, ADR-0002); imajın
 nerede yayınlanacağı.
-- [ ] PostgreSQL yedeği ve geri yükleme tarifi (`docs/docker.md`: "no backup")
-- [ ] Erişim logunun dönmesi (ADR-0035'in sınırı)
-- [ ] PostgreSQL testlerinin CI'da koşması
-- [ ] Yayınlanmış Docker imajı; kurulum yolu (Homebrew ya da betik)
-- [ ] v0.2.0
+**Karar verildi (2026-12-12, kullanıcı):** CI'a **yalnız `-race`**
+(staticcheck yok); imaj **GHCR**'da. Homebrew/betik sorulmadı: varsayılan
+depodaki bir kurulum betiği (tap ayrı bir herkese açık depo ister).
+- [x] PostgreSQL yedeği ve geri yükleme tarifi — 2026-12-12, `docs/docker.md`
+      (ADR-0048 §4). Geçici konteynerde iki kez denendi; kayıtların kopyası
+      denenmedi
+- [x] Erişim logunun dönmesi — 2026-12-12 (ADR-0048 §3): compose'da
+      json-file 10m×3; launchd için `EVOMEM_ACCESS_LOG=<yol>` süreç içinde
+      10 MB'da `.1`'e döner (newsyslog açık dosyayı döndüremez); journald kendi
+- [x] PostgreSQL testlerinin CI'da koşması — 2026-12-12, ayrı `postgres` işi;
+      ayrıca ayrı `race` işi (ADR-0048 §1–2). `ci.sh` çevrimdışı kaldı
+- [x] Yayınlanmış Docker imajı; kurulum yolu — 2026-12-12: `image.yml`
+      (GHCR, amd64+arm64, etikette; **hiç koşmadı**, ilk etiket sınar),
+      `scripts/install.sh` (SHA256SUMS kontrolü; v0.1.1 ile gerçek denendi).
+      Paket ilk yayında private başlar; public yapmak **[SEN]**
+- [ ] v0.2.0 — etiket **[SEN]**; #34 → #32 → #33 → #35 → Faz 12 PR'ı
+      birleşince
+
+## Faz 13: Uzun notlar ve model olmadan geri çağırma
+2026-12-11'de eklendi. Kaynak: `mksglu/context-mode`'un (ELv2) arama ve
+çıktı-kısaltma fikirleri incelendi; buraya yalnızca fikir düzeyinde girer,
+kod, eşik ve metin oradan alınmaz. Gerekçe ve kaynaklar `ilerleme.md`'de aynı
+tarihli bölümde.
+
+Beklenti: madde 2–4 ADR-0003'ün sınırını kaldırmaz (gövdeleme yok;
+`kilitlenmek` `kilitlendi`yi yine bulmaz, onu model kapatıyor). Kazanç modelin
+olmadığı kurulumda ve kelime parçası / tanımlayıcı / yol aramalarında
+beklenir; ne kadar olduğu ölçülmeden bilinmiyor. Kazandırmayan madde koda
+girmez.
+
+Karar verildi (2026-12-11) → ADR-0045 (ADR-0043 §5'i değiştirir):
+ikinci tur ("herhangi bir kelime") var, yanıt yedek olduğunu söyler,
+yok-konu sorguları 0 sonuç vermek zorunda; yazım düzeltmesi bu fazdan çıktı
+(PostgreSQL'de `fts5vocab` karşılığı yok). `get_note` en çok 20.000
+karakter, devamı `offset` / `length` (rune) ile. Trigram iki tarafta da
+katlamasız (SQLite `remove_diacritics` yok, PostgreSQL `pg_trgm` ham metin
+üzerinde); IMMUTABLE sarmalayıcı reddedildi. Telefon kapsam dışı.
+
+- [x] **0. Ölçüm kümesini genişlet, bugünkü sayıları al** (kod değişmeden).
+      2026-12-11: 3 not, 24 sorgu, her tür kendi satırında; tablo ADR-0045
+      §6'da. Sapma: "bir–iki harf uzak" yok-konu türü eklenmedi (yazım
+      düzeltmesi çıktı). Bulgu: hibrit, kelime paylaşan 7 yok-konu
+      sorgusundan 6'sına toplam 8 not döndürüyor — kod değişmeden önce.
+      Kullanıcı kararı: ölçüt "hiçbir madde not eklemez" oldu; sızıntı
+      ayrı iş (aşağıda, "Plan dışı: anlam tabanı").
+      Özgün metin:
+      `core/recall/testdata/recall.json`'a: yazım hatası, kelime parçası,
+      tanımlayıcı / yol (`EVOMEM_TELEGRAM_SECRET` ← "telegram secret"), bir
+      kelimesi notta olmayan çok kelimeli sorgu. Yok-konu sorgularına iki tür:
+      var olan kelimeye bir–iki harf uzak olanlar (3'ü sınar) ve bir notla tek
+      sıradan kelimeyi paylaşıp konusu hiçbir notta olmayanlar (2'yi sınar;
+      bunlar olmadan "0 sonuç" ölçütü 2 için boş yere geçer). Sonraki her
+      madde bu tabloya önce/sonra satırı ekler.
+- [ ] **1a. [SEN] Kapı:** gerçek istemcide (Claude Code; mümkünse claude.ai)
+      100.000 karakterlik notu `get_note` ile iste. Claude Code MCP
+      sonucunda 25.000 token sınırı uyguluyor, 50.000 karakteri geçeni
+      dosyaya yazıyor (code.claude.com/docs/en/mcp, 2026-12-11); gerçekte ne
+      olduğu denenmedi. Sonuç yalnızca 1b'nin önceliğini belirler.
+- [x] **1b. `get_note` parça parça** (ADR-0045 §2). 2026-12-11: dört test, beş mutasyon. 20.000 karakterin altı
+      bugünkü gibi; üstü ilk parçayı, toplam uzunluğu ve sıradaki `offset`'i
+      döndürür; `get_note` `offset` ve `length` alır (rune). `search_notes` /
+      `get_project_context` (2.000 karakter) değişmez. `docs/mcp.md`.
+- [x] **2. İkinci tur.** 2026-12-11. Sapma: "herhangi bir kelime" ölçüldü,
+      kelime paylaşan yok-konu sorgularına 6 not ekledi → çıkmadı. Yerine
+      "biri hariç hepsi", 3–8 farklı kelime; fazla-kelime satırı 0 → 1.0,
+      yok-konu 0 → 0, hibrit 8 → 8 (ADR-0045 §1, §7). Özgün metin: Bütün kelimeleri isteyen
+      arama (`search.go:155`) boş dönerse aynı terimlerle OR; sıra yine bm25 /
+      `ts_rank_cd`. İki arka uçta test.
+- [ ] ~~3. Yazım düzeltmesi~~ — bu fazdan çıktı (ADR-0045 §1): PostgreSQL'de
+      `fts5vocab` karşılığı yok, ve boş cevabı dolduran en olası yol bu.
+- [x] **4. Trigram tablosu.** 2026-12-11. Sapmalar (ADR-0045 §3): İ→i
+      katlaması SQLite tetikleyicilerinde (PostgreSQL ILIKE öyle yapıyor;
+      ı/I iki tarafta da ayrı); üçüncü RRF listesi değil, kelime listesinin
+      arkasına eklenen tek sözcüksel liste; PostgreSQL'de parça başına
+      `ILIKE`, GIN dizini kullanıyor (EXPLAIN). Ölçüm: modelsiz kelime
+      parçası 0 → 1.0, tanımlayıcı/yol → 1.0, ADR-0043 kümesi 0.087 → 0.152;
+      hibrit 0.696 → 0.739; yok-konu 0 / 8 değişmedi. SQLite dosyası ~2 kat.
+      Özgün metin: SQLite'ta ikinci FTS5 tablosu
+      (`tokenize='trigram'`, `remove_diacritics` yok; ADR-0045 §3), 3
+      karakterden kısa terim hiçbir şey bulmaz. Tetikleyiciler, `delete-all`
+      ile doldurma, şema 8 (ekleme, yıkıcı değil). PostgreSQL: `pg_trgm` +
+      `gin_trgm_ops` ham `content` üzerinde; eklenti kurulamazsa depo açılır,
+      arama bunu söyler. `core/recall`'daki RRF'ye üçüncü liste; model yokken
+      de çalışır. Testle öğrenilecek: gömülü SQLite 3.53.4'te trigram var mı,
+      depo ne kadar büyüyor, iki arka uç aynı notları veriyor mu.
+- [x] **5. Uzun notlar — yalnızca sayım.** 2026-12-11: sunucu deposunda 11
+      not, en uzunu 71 karakter; 8.000'i geçen yok → madde kapandı.
+      Depo büyüyünce yeniden sayılır. Gerçek depoda 8.000 karakteri
+      (`core/embed/index.go:17`) geçen kaç not var? Küçükse kapanır; büyükse
+      parça parça gömme kendi kararı ve ADR'siyle ayrı faz olur.
+- [x] ADR-0045: kararlar ve bedelleri (2026-12-11)
+- [x] ADR-0045'e ölçüm tablosu (§7, her madde için önce/sonra);
+      `docs/mcp.md`, `docs/api.md` (2026-12-11)
+
+Kabul: her madde için önce/sonra satırı var; hiçbir madde yok-konu
+sorgularına not eklemiyor — tam metin satırı 0'da kalıyor, hibrit tabandaki
+8 notu aşmıyor (ADR-0045 §1; kullanıcı kararı 2026-12-11); yedek sonuç
+yanıtta söyleniyor; iki arka
+uç aynı sorguya aynı notları veriyor (`scripts/test-postgres.sh`);
+`scripts/ci.sh` çevrimdışı geçiyor; yeni bağımlılık yok (ADR-0002).
+
+## Plan dışı: anlam tabanı
+2026-12-11'de Faz 13'ün ölçümünden çıktı (ADR-0045 §6). Önce karar: bir
+düzeltme denenecek mi; denenirse taban mı, başka bir yol mu (ADR-0043).
+- [x] 2026-12-11, ADR-0046: **etiketlendi, giderilmedi.** Hiçbir eşik
+      ayırmıyor (0.28/0.30, z-skoru, medyandan uzaklık ölçüldü; konusuz
+      sorgular doğru isabetlerin aralığında). Taban 0.25'te kaldı; yalnız
+      anlamla bulunan isabet `meaning_only` + `similarity` taşıyor,
+      `search_notes` "matching" demiyor. 11 sızıntının 11'i işaretli, recall
+      değişmedi. Özgün madde:
+- [ ] ~~Hibrit, bir notla kelime ya da alt dize paylaşan yok-konu sorgularına
+      not döndürüyor: 7 sorgunun 6'sına 8 not, benzerlik 0.255–0.406
+      ("kahve falı" → kahve makinesi notu). Taban 0.25'te; 0.30'a çıkmak
+      recall'u 0.696'dan 0.500'e düşürüyor (ADR-0043 §7). Ölçüm kümesi hazır:
+      `absent-shared-word` ve `absent-substring` satırları.~~~~

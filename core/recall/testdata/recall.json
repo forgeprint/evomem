@@ -1,5 +1,5 @@
 {
-  "about": "A fixed set of notes and the queries that should find them, for comparing full-text search with the hybrid (ADR-0043 §7). Every query aims at one gap of full text: a different form of the word, a synonym, a translation, ı written as i, or no word in common. The queries that want nothing are about a topic no note is about: full text answers them with nothing, and a hybrid that answers them with notes anyway is paying for its recall with noise. Each note's key is what a query names as the note it should find.",
+  "about": "A fixed set of notes and the queries that should find them, for comparing full-text search with the hybrid (ADR-0043 §7) and for phase 13's recall without a model (ADR-0045 §5). Queries with no kind are ADR-0043's set; a kind names the gap a phase 13 query aims at, and the report gives each kind its own row. Every query aims at one gap of full text: a different form of the word, a synonym, a translation, ı written as i, or no word in common. The queries that want nothing are about a topic no note is about: full text answers them with nothing, and a hybrid that answers them with notes anyway is paying for its recall with noise. Each note's key is what a query names as the note it should find.",
   "notes": {
     "db-locked": "Veritabanı kilitlendi; yazıcı havuzunda tek bağlantı olduğu için ikinci yazma bekledi.",
     "wal": "SQLite'ı WAL kipine aldık, okuyucular artık yazıcıyı beklemiyor.",
@@ -25,7 +25,10 @@
     "password": "Panel şifresi yok; erişim cihaz başına verilen token ile.",
     "timezone": "Saatler UTC tutuluyor, ekranda yerel saate çevriliyor.",
     "search-turkish": "Arama Türkçe ekleri tanımıyor: kilitlenmek aranınca kilitlendi bulunmuyor.",
-    "embed-model": "snowflake-arctic-embed2 model kartında Türkçe dil listesinde yer alıyor."
+    "embed-model": "snowflake-arctic-embed2 model kartında Türkçe dil listesinde yer alıyor.",
+    "launchd": "launchd ajanı ~/Library/LaunchAgents/com.forgeprint.evomem.plist dosyasından başlıyor.",
+    "schema-file": "Schema 7 lives in shared/database/schema.go; the fold of ı is done by the ftsTriggers.",
+    "store-dsn": "EVOMEM_STORE_DSN boşsa evomem mcp ~/.evomem/evomem.db dosyasını açıyor."
   },
   "queries": [
     {"text": "the database froze", "want": ["db-locked"], "gap": "translation, no shared word"},
@@ -54,6 +57,35 @@
     {"text": "kubernetes ingress controller", "want": [], "gap": "absent: no note is about this"},
     {"text": "doğum günü pastası tarifi", "want": [], "gap": "absent: no note is about this"},
     {"text": "quarterly tax return", "want": [], "gap": "absent: no note is about this"},
-    {"text": "kedinin aşı takvimi", "want": [], "gap": "absent: no note is about this"}
+    {"text": "kedinin aşı takvimi", "want": [], "gap": "absent: no note is about this"},
+
+    {"text": "kilitlen", "want": ["db-locked", "search-turkish"], "kind": "part-of-word", "gap": "the start of kilitlendi and kilitlenmek"},
+    {"text": "veritaban", "want": ["db-locked"], "kind": "part-of-word", "gap": "Veritabanı without its last letter"},
+    {"text": "yedekle", "want": ["backup"], "kind": "part-of-word", "gap": "the start of Yedekleme"},
+    {"text": "secret_tok", "want": ["webhook-secret"], "kind": "identifier", "gap": "part of secret_token"},
+    {"text": "arctic-embed", "want": ["embed-model"], "kind": "identifier", "gap": "embed is part of embed2"},
+    {"text": "TELEGRAM_SECRET", "want": ["webhook-secret"], "kind": "identifier", "gap": "the end of EVOMEM_TELEGRAM_SECRET"},
+    {"text": "CORS_ORIGIN", "want": ["cors"], "kind": "identifier", "gap": "the end of EVOMEM_CORS_ORIGIN"},
+    {"text": "STORE_DSN", "want": ["store-dsn"], "kind": "identifier", "gap": "the end of EVOMEM_STORE_DSN"},
+    {"text": "Library/Launch", "want": ["launchd"], "kind": "path", "gap": "Launch is part of LaunchAgents"},
+    {"text": "database/schema.go", "want": ["schema-file"], "kind": "path", "gap": "a whole path"},
+    {"text": "evomem.plist", "want": ["launchd"], "kind": "path", "gap": "a file name"},
+    {"text": "~/.evomem", "want": ["store-dsn"], "kind": "path", "gap": "a directory"},
+    {"text": "webhok secret", "want": ["webhook-secret"], "kind": "typo", "gap": "one letter missing"},
+    {"text": "kahev makinesi", "want": ["coffee"], "kind": "typo", "gap": "two letters swapped"},
+    {"text": "telegram webhook secret mismatch", "want": ["webhook-secret"], "kind": "extra-word", "gap": "mismatch is in no note"},
+    {"text": "whisper yanlış dil seçimi", "want": ["whisper-lang"], "kind": "extra-word", "gap": "seçimi is in no note"},
+    {"text": "dart format CI hatası", "want": ["flutter-format"], "kind": "extra-word", "gap": "hatası is in no note"},
+
+    {"text": "telegram kanalına abone olmak", "want": [], "kind": "absent-shared-word", "gap": "shares telegram with two notes"},
+    {"text": "ekmek kızartma makinesi", "want": [], "kind": "absent-shared-word", "gap": "shares ekmek and makinesi"},
+    {"text": "server room air conditioning", "want": [], "kind": "absent-shared-word", "gap": "shares server"},
+    {"text": "kahve falı", "want": [], "kind": "absent-shared-word", "gap": "shares kahve"},
+    {"text": "kapı kilit tamiri", "want": [], "kind": "absent-substring", "gap": "kilit is inside kilitlendi"},
+    {"text": "web tasarım ajansı", "want": [], "kind": "absent-substring", "gap": "web is inside webhook"},
+    {"text": "dağ yürüyüşü rotası", "want": [], "kind": "absent-substring", "gap": "dağ is inside dağıtım"},
+    {"text": "kahve mi", "want": [], "kind": "absent-substring", "gap": "mi is too short for a trigram; kahve is in a note"},
+    {"text": "AI deploy", "want": [], "kind": "absent-substring", "gap": "AI is too short for a trigram; deploy is in a note"},
+    {"text": "go webhook", "want": [], "kind": "absent-substring", "gap": "go is too short for a trigram; webhook is in a note"}
   ]
 }
