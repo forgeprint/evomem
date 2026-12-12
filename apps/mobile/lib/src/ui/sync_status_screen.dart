@@ -5,9 +5,10 @@ import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/state/notes_notifier.dart';
 import 'package:evomem_mobile/src/storage/database.dart';
 import 'package:evomem_mobile/src/sync/sync_service.dart';
+import 'package:evomem_mobile/src/ui/back_to.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 /// Sync status screen showing sync state and manual sync trigger.
 class SyncStatusScreen extends ConsumerStatefulWidget {
@@ -72,8 +73,7 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
 
     if (!syncService.isInitialized) {
       setState(() {
-        _lastError =
-            'Sync not configured. Set server URL and API token in Settings.';
+        _lastError = context.l10n.syncNotConfigured;
       });
       return;
     }
@@ -108,9 +108,10 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
                 content: Text(
                   came == 0
                       ? AppLocalizations.of(context).noteSaved
-                      : 'Synced — ${result.notesPulled} note(s) and '
-                            '${result.deletionsApplied} deletion(s) '
-                            'came from the server',
+                      : context.l10n.syncedCame(
+                          result.notesPulled,
+                          result.deletionsApplied,
+                        ),
                 ),
               ),
             );
@@ -120,7 +121,7 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
               SnackBar(
                 content: Text(
                   AppLocalizations.of(context)
-                      .syncFailed(result.error ?? 'Unknown error'),
+                      .syncFailed(result.error ?? context.l10n.unknownError),
                 ),
               ),
             );
@@ -151,10 +152,9 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.syncStatus),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go(const NotesListRoute().location),
-        ),
+        // BackTo, not a bare IconButton: it carries the label a screen
+        // reader reads out, which this one had not.
+        leading: BackTo(const NotesListRoute().location),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -169,42 +169,49 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Sync Status',
+                      l10n.syncStatus,
                       key: const Key('sync_status_title'),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 16),
                     _StatusRow(
-                      label: 'Last synced',
+                      label: l10n.lastSyncedLabel,
                       value: _lastSynced != null
                           ? l10n.lastSynced(_lastSynced!)
-                          : 'Never',
+                          : l10n.never,
                     ),
                     const SizedBox(height: 8),
                     _StatusRow(
-                      label: 'Pending Changes',
-                      value:
-                          '$_pendingNotes notes, $_pendingDeletions deletions',
+                      label: l10n.pendingChanges,
+                      value: l10n.pendingCounts(
+                        _pendingNotes,
+                        _pendingDeletions,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     _StatusRow(
-                      label: 'Status',
+                      label: l10n.status,
                       value: _isSyncing
                           ? l10n.syncing
-                          : (_lastError != null ? 'Error' : 'Idle'),
+                          : (_lastError != null ? l10n.error : l10n.idle),
                       valueStyle: _isSyncing
                           ? TextStyle(
                               color: Theme.of(context).colorScheme.primary,
                             )
                           : _lastError != null
-                          ? const TextStyle(color: Colors.red)
+                          ? TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            )
                           : null,
                     ),
                     if (_lastError != null) ...[
                       const SizedBox(height: 8),
                       Text(
                         _lastError!,
-                        style: const TextStyle(color: Colors.red, fontSize: 12),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ],
@@ -237,23 +244,19 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Sync Configuration',
+                      l10n.syncConfiguration,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Configure the Evomem server URL and API token in '
-                      'Settings to enable cloud synchronization.',
-                      style: TextStyle(color: Colors.grey),
+                    Text(
+                      l10n.syncConfigureHint,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Sync goes both ways. What this device wrote is sent '
-                      'up; what the server has that this device does not — '
-                      'including notes somebody deleted elsewhere — comes '
-                      'back down. A note is still written on a device, not '
-                      'on the server. Archived notes (older than 6 months) '
-                      'are thinned locally but kept in the cloud.',
+                      l10n.syncExplained,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

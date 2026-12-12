@@ -5,6 +5,7 @@ import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/rules/note.dart';
 import 'package:evomem_mobile/src/rules/note_rules.dart';
 import 'package:evomem_mobile/src/state/notes_notifier.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:evomem_mobile/src/ui/play_recording_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,7 +50,7 @@ class NoteDetailScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
-            tooltip: 'Edit',
+            tooltip: context.l10n.edit,
             onPressed: () => unawaited(_showEditDialog(context, ref, note)),
           ),
           IconButton(
@@ -58,13 +59,13 @@ class NoteDetailScreen extends ConsumerWidget {
                   ? Icons.push_pin
                   : Icons.push_pin_outlined,
             ),
-            tooltip: 'Toggle pin',
+            tooltip: context.l10n.togglePin,
             onPressed: () =>
                 ref.read(notesProvider.notifier).togglePin(note.id),
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete',
+            tooltip: context.l10n.delete,
             onPressed: () =>
                 unawaited(_showDeleteDialog(context, ref, note.id)),
           ),
@@ -96,7 +97,10 @@ class NoteDetailScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               const Divider(),
               const SizedBox(height: 8),
-              Text('Metadata', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                context.l10n.metadata,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               ...note.metadata.entries.map(
                 (e) => Padding(
@@ -132,7 +136,7 @@ class NoteDetailScreen extends ConsumerWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('Edit Note'),
+          title: Text(context.l10n.editNote),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -203,7 +207,10 @@ class NoteDetailScreen extends ConsumerWidget {
               ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(l10n.noteDeleted)));
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              context.l10n.delete,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),

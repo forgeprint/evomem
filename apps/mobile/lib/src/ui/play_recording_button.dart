@@ -4,6 +4,7 @@ import 'package:evomem_mobile/src/clusters/cluster_providers.dart';
 import 'package:evomem_mobile/src/http/utf8_body.dart';
 import 'package:evomem_mobile/src/log/log.dart';
 import 'package:evomem_mobile/src/rules/note.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,14 +58,8 @@ class _PlayRecordingButtonState extends ConsumerState<PlayRecordingButton> {
 
     if (recording == null) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'There is nothing to play. A recording made in a browser does '
-            'not survive a reload; syncing keeps it.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.nothingToPlay)));
       return;
     }
 
@@ -74,8 +69,9 @@ class _PlayRecordingButtonState extends ConsumerState<PlayRecordingButton> {
     } on Object catch (e) {
       ref.read(logbookProvider.notifier).error('playback', 'could not play', e);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not play it: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.couldNotPlay('$e'))));
     } finally {
       if (mounted) setState(() => _playing = false);
     }
