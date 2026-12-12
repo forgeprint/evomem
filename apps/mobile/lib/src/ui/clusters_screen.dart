@@ -66,21 +66,58 @@ class ClustersScreen extends ConsumerWidget {
           detail: error is ClusterFailure ? error.detail : '',
           onRetry: () => ref.invalidate(clustersProvider),
         ),
-        data: (list) => list.isEmpty
-            ? const _Explanation(
-                message:
-                    'Nothing has been grouped yet. An agent connected over '
-                    'MCP makes the groups; this screen shows what it did.',
-              )
-            : RefreshIndicator(
-                onRefresh: () async => ref.invalidate(clustersProvider),
-                child: ListView.builder(
-                  itemCount: list.length,
-                  itemBuilder: (context, index) =>
-                      _ClusterRow(cluster: list[index]),
+        data: (fetched) {
+          final list = fetched.value;
+          if (list.isEmpty) {
+            return const _Explanation(
+              message:
+                  'Nothing has been grouped yet. An agent connected over '
+                  'MCP makes the groups; this screen shows what it did.',
+            );
+          }
+          return Column(
+            children: [
+              if (fetched.savedAt case final savedAt?) OfflineCopy(savedAt),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async => ref.invalidate(clustersProvider),
+                  child: ListView.builder(
+                    itemCount: list.length,
+                    itemBuilder: (context, index) =>
+                        _ClusterRow(cluster: list[index]),
+                  ),
                 ),
               ),
+            ],
+          );
+        },
       ),
+    );
+  }
+}
+
+/// Says that what is shown is the copy kept from the server's last answer,
+/// and how old it is (ADR-0049).
+class OfflineCopy extends StatelessWidget {
+  /// Creates the banner for a copy received at [savedAt].
+  const new(this.savedAt, {super.key});
+
+  /// When the server last answered.
+  final DateTime savedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = savedAt.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final when =
+        '${at.day}.${at.month}.${at.year} ${two(at.hour)}:${two(at.minute)}';
+    return MaterialBanner(
+      content: Text(
+        'Offline: the server could not be reached. This is how it was at '
+        '$when, and nothing can be changed until it answers again.',
+      ),
+      leading: const Icon(Icons.cloud_off),
+      actions: const [SizedBox.shrink()],
     );
   }
 }

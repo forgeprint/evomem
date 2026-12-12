@@ -220,9 +220,14 @@ ADR-0034'ün sınırı.
 **Karar verildi (2026-12-12, kullanıcı):** telefonda **salt okunur önbellek**.
 Düzenleme yalnız çevrimiçi kalır, çakışma kuralı gerekmez; çekme sınırı yok
 (depo 11 not).
-- [ ] Kümelerin telefona inmesi ve çevrimdışı görünmesi
-- [ ] Telefonda düzenlenen kümenin çakışma kuralı
-- [ ] Telefonun proje ya da tarih sınırıyla çekmesi
+- [x] Kümelerin telefona inmesi ve çevrimdışı görünmesi — 2026-12-12
+      (ADR-0049): son yanıtların salt okunur kopyası, `cluster_cache`
+      (şema 7); yalnız sunucu hiç yanıt vermezse, tarihli uyarıyla, düzenleme
+      kapalı. Gerçek telefonda uçak modunda denenmedi **[SEN]**
+- [-] ~~Telefonda düzenlenen kümenin çakışma kuralı~~ — gerekmiyor:
+      düzenleme yalnız çevrimiçi (ADR-0049)
+- [-] ~~Telefonun proje ya da tarih sınırıyla çekmesi~~ — gerekmiyor: kopya
+      yalnız açılmış olanı tutar, depo 11 not (ADR-0049)
 
 ## Faz 11: Mobil ürünleşme
 Önce karar: mağaza dağıtımı isteniyor mu (TestFlight / Play).
