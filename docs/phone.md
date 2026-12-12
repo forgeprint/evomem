@@ -47,8 +47,9 @@ before you do.
 ## iPhone
 
 Open `apps/mobile/ios/Runner.xcworkspace` in Xcode, pick your own team under
-Signing & Capabilities, connect the phone, and run. A free Apple account's
-signature lasts seven days; a paid one's lasts a year. Neither is something
-this repository can hold for you.
+Signing & Capabilities, connect the phone, and run. How long the signature
+lasts depends on the Apple account; a free account's is commonly reported as
+seven days, which was not checked against Apple's documentation. Nothing
+for it is kept in this repository.
 
 Not tried yet for either platform on a real device.

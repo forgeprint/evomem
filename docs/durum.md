@@ -50,7 +50,7 @@ shared/database    SQLite (tek yazıcılı iki havuz, FTS5) ve PostgreSQL arka u
 core/mcp           JSON-RPC, stdio ve HTTP; araçlar okur, önerir, gruplar
 core/api           HTTP girişi, not/küme/token/bağlantı/öneri uçları, sync uçları,
                    `/mcp`, Telegram ve Jira webhook'ları
-core/connect       çekme bağlayıcıları (Jira), mühürlü kimlik bilgileri
+core/connect       çekme bağlayıcıları (Jira, GitHub), mühürlü kimlik bilgileri
 core/organize      kümesiz notları bir modele gruplatır (OpenAI-uyumlu ya da Claude)
 core/sync          Remote arayüzü, worker, PostgreSQL transportu
 core/transcribe    ses dökümü, üç sonlu kuyruk
@@ -137,35 +137,27 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
   (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
   http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
-- **Faz 13'ün kod işleri bitti** (`recall-without-model`, push edilmedi).
+- **Faz 13'ün kod işleri bitti** (`main`'de).
   `get_note` 20.000 karakterlik parçalar; "biri hariç hepsi" ikinci turu
   (`partial`); kelime parçası için trigram dizini, şema 8. Modelsiz tam
   metin: ADR-0043 kümesi 0.087 → 0.152, kelime parçası / tanımlayıcı / yol
   / fazla kelime → 1.0; hibrit 0.696 → 0.739; yok-konu sorguları tam
   metinde 0, hibritte 11, Faz 13'ten önceyle aynı (ADR-0045 §7). pg_trgm
   kuramayan bir PostgreSQL rolünün deposu yine açılıyor, yalnız kelime
-  parçası araması kapalı. PR #32.
-- **Anlam tabanı: etiketlendi, giderilmedi** (ADR-0046, PR #33). Hiçbir eşik
+  parçası araması kapalı.
+- **Anlam tabanı: etiketlendi, giderilmedi** (ADR-0046, `main`'de). Hiçbir eşik
   konusuz sorguları doğru isabetlerden ayırmıyor (ölçüldü); taban 0.25'te
   kaldı. Yalnız anlamla bulunan isabet `meaning_only` + `similarity`
   taşıyor; `search_notes` "may not be about it" diyor. 11 sızıntının 11'i
   işaretli, recall değişmedi.
-- **Faz 9–12'nin kararları verildi (2026-12-12)**, `plan.md`'de her fazın
-  başında. Sıra: Faz 9 (Apple Notes tarifi, GitHub bağlayıcısı) → Faz 12
-  (`-race`, yedek, log, PostgreSQL CI'da, GHCR) → Faz 10 (küme önbelleği) →
-  Faz 11 (l10n, erişilebilirlik, imza, arka plan, paylaşım). Her faz
-  #33'ün üstüne yığılan bir PR; #34'ün iki commit'i dala alındı (cherry-pick).
+- **Faz 9–12 bitti (2026-12-12)**: 9, 10, 12 `main`'de; 11 PR #38'de. Her
+  fazın kararı ve sapması `plan.md`'de, kayıtları ADR-0047–0050.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
   büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Denenmedi: compose'daki `server`'ın `embedder`'a ağ
   üzerinden ulaşması (ölçüm geçici, loopback'e açılmış bir konteynerle
   yapıldı).
-- **Faz 9 başladı: Markdown içe/dışa aktarım bitti** (PR #31'in üçüncü
-  commit'i). `evomem import` /
-  `evomem export`, ADR-0044. Faz 9'da kalan: Apple Notes (Shortcuts),
-  ikinci çekme bağlayıcısı, toplu onayın yeniden ölçümü — her biri sırası
-  gelince ayrı karar.
 - **Faz 11'de kalan iki kutu** (arka planda kayıt, paylaşım menüsü) cihaz
   ve yerel kod istiyor; paylaşım yeni bir eklenti, yani ADR-0002 kararı.
   Kullanıcı karar verene kadar açık.

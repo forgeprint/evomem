@@ -87,24 +87,31 @@ Future<void> meetsTheGuidelines(WidgetTester tester) async {
 void main() {
   sqflite_setup.setupSqfliteFfi();
   // Settings reads the keychain itself, not through a provider.
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(
+    () => FlutterSecureStorage.setMockInitialValues({
+      'evomem_server_url': 'http://server',
+    }),
+  );
 
   // The list and the proposals have their own, beside their other tests.
-  for (final location in [
-    '/settings',
-    '/sync',
-    '/sources',
-    '/devices',
-    '/log',
-    '/clusters',
-    '/clusters/g1',
-    '/nowhere',
+  // Each with what must be on screen first, so a screen that fell back to
+  // its empty or error state cannot pass with nothing in it to check.
+  for (final (location, shows) in [
+    ('/settings', 'http://server'),
+    ('/sync', 'Sync Status'),
+    ('/sources', 'you@example.com'),
+    ('/devices', 'phone'),
+    ('/log', 'Log'),
+    ('/clusters', 'Deployment'),
+    ('/clusters/g1', 'the tunnel has to be up'),
+    ('/nowhere', 'does not exist'),
   ]) {
     testWidgets('$location meets the accessibility guidelines', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.binding.setSurfaceSize(const Size(800, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await pumpAt(tester, location);
+      expect(find.textContaining(shows), findsWidgets);
       await meetsTheGuidelines(tester);
       handle.dispose();
     });

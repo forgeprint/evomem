@@ -36,8 +36,9 @@ the language its user speaks.
   the phone's local notes with it unless they were synced first.
 - **A lost key is a lost upgrade path**, for the same reason. The key lives
   with the user, not here, and this repository cannot back it up.
-- **Free iOS signing expires in seven days.** On a free Apple account the app
-  stops opening a week after it was installed, until it is installed again.
+- **iOS signing expires.** On a free Apple account the app stops opening
+  after a few days (commonly reported as seven; not checked against Apple's
+  documentation) until it is installed again.
 - **The Turkish was written here and read by nobody else yet.** It is plain,
   but no native speaker has checked it on a screen.
 - **The accessibility checks are the automatic ones.** A screen reader
