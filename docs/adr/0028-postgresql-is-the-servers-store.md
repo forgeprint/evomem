@@ -1,6 +1,6 @@
 # ADR-0028: PostgreSQL is the server's store; SQLite stays the phone's
 
-**Status:** accepted · **Date:** 2026-10-09 · **Amends:** ADR-0001, ADR-0012
+**Status:** accepted · **Date:** 2026-10-09 · **Amends:** ADR-0001, ADR-0012 · **Amended by:** [ADR-0048](0048-operating-it.md) (the PostgreSQL tests run in a CI job of their own)
 
 ## Context
 

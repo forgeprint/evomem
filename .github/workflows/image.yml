@@ -1,0 +1,77 @@
+# The server image, published to the GitHub Container Registry (ADR-0048).
+#
+# Tags only, like release.yml: the version inside the image comes from the
+# tag, and an image built from a branch would carry a name nobody can point
+# at later. Not exercised yet: it first runs when somebody pushes a v* tag.
+#
+# Checked against docs.github.com on 2026-12-12 ("Publishing and installing a
+# package with GitHub Actions"):
+#   - pushing with GITHUB_TOKEN needs `packages: write`;
+#   - org.opencontainers.image.source links the package to this repository;
+#   - "When you first publish a package, the default visibility is private."
+#     Making it public is a setting on the package page, and a person's call.
+# The actions' inputs were read from each one's action.yml at the commit
+# pinned below.
+name: image
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Pinned to commits for the same reason as release.yml: this job can
+      # write packages, so a moved tag would be a moved image. The release
+      # each commit was is in the comment beside it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runtime stage installs packages for each platform, and the arm64
+      # one runs under emulation on this runner. The Go build itself cross-
+      # compiles natively (docker/Dockerfile.server).
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile.server
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: VERSION=${{ github.ref_name }}
+          # The owner is lowercase in the name, as the registry's own example
+          # makes it; forgeprint already is.
+          tags: |
+            ghcr.io/forgeprint/evomem:${{ github.ref_name }}
+            ghcr.io/forgeprint/evomem:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.licenses=Apache-2.0
+
+      # The same promise as the release binaries (ADR-0017): proof that the
+      # image came from this workflow and this commit, stored beside it.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/forgeprint/evomem
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

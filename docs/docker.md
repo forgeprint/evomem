@@ -111,8 +111,45 @@ docker compose down                # stop; the volumes stay
 docker compose down -v             # stop and delete the data
 ```
 
-`docker compose down -v` deletes the notes. There is no undo and no backup:
-a compose volume is where the data is, not a copy of it.
+`docker compose down -v` deletes the notes. There is no undo: a compose
+volume is where the data is, not a copy of it. Take a backup first.
+
+## Backing up and restoring
+
+Two things hold your data: the notes, in PostgreSQL, and the recordings, in
+the server's `/data` volume. A backup is both.
+
+```sh
+day=$(date +%F)
+docker compose exec -T db pg_dump -U evomem -d evomem -Fc > evomem-$day.dump
+docker compose cp server:/data ./evomem-recordings-$day
+```
+
+`-Fc` is PostgreSQL's custom format: compressed, and what `pg_restore`
+reads. `pg_dump` runs inside the `db` container, so its version is the
+server's. If you changed `POSTGRES_USER` or `POSTGRES_DB` in `.env`, use
+those names instead of `evomem`.
+
+To restore, stop the server so nothing writes while the notes are replaced,
+then put both back:
+
+```sh
+docker compose stop server
+docker compose exec -T db pg_restore -U evomem -d evomem --clean --if-exists --no-owner < evomem-2026-12-12.dump
+docker compose cp ./evomem-recordings-2026-12-12/. server:/data
+docker compose start server
+```
+
+`--clean --if-exists` drops what the dump is about to recreate, so the
+restore works over an existing store and over an empty one alike.
+`--no-owner` keeps the restored tables owned by whoever restores them.
+
+Tried on 2026-12-12 against a throwaway `postgres:17-alpine` holding an
+evomem store: a note added after the dump was gone after the restore, a
+restore into an empty database gave back every note, and word and part-of-a-
+word search both worked afterwards. The recordings step was not exercised.
+Tried means once, by hand: take a backup and restore it somewhere harmless
+before you need it.
 
 ## The web image takes a while the first time
 

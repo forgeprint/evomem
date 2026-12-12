@@ -92,13 +92,21 @@ void main() {
       );
 
       final db = await DatabaseHelper.instance.database;
-      expect(await db.getVersion(), 6);
+      expect(await db.getVersion(), 7);
       final meta = await db.query(
         'meta',
         where: 'key = ?',
         whereArgs: ['schema_version'],
       );
-      expect(meta.first['value'], '6');
+      expect(meta.first['value'], '7');
+
+      // And the copy of the server's groupings has somewhere to live
+      // (ADR-0049).
+      await db.insert('cluster_cache', {
+        'key': 'http://server/clusters?project=evomem',
+        'body': '{}',
+        'saved_at': '2026-12-12T00:00:00.000Z',
+      });
 
       // And the deletions queue can carry a remote id, which is what a
       // DELETE is addressed with (ADR-0020).

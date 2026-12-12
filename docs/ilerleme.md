@@ -4807,3 +4807,65 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   (scratchpad'de `evomem-local-backup-20261212.db`), test bağlantısı
   `connect -remove` ile silindi, test düzeltildi. Şema 8'de kaldı: eski bir
   ikili (şema < 8) bu dosyayı artık açmayabilir. Kullanıcıya bildirildi.
+
+## 2026-12-12 — Faz 12 başladı: `-race` taraması
+
+- `go test -race ./...` (yerel, ~23 sn): tek yarış, `core/api`
+  `TestListenAndServeStopsOnContextCancel` — test `Addr()`'ı okurken başka
+  goroutine `Listen` içinde yazıyordu (main'de de var). Test artık önce
+  `Listen`, sonra `Serve`; yarış yok, tüm paketler temiz.
+- Açık: `-race` için ADR (ADR-0001 CGO_ENABLED=0 ile ilişkisi resmi Go
+  belgesinden doğrulanmalı — linux'ta `-race` cgo ister mi?), CI'ya
+  eklenmesi, PostgreSQL testleri CI'da, yedek/geri yükleme tarifi, erişim
+  günlüğü döndürme, GHCR iş akışı, kurulum betiği. Sonra Faz 10, 11.
+
+## 2026-12-12 — Faz 12 tamam (ADR-0048)
+
+- **`-race`:** Linux'ta cgo + C derleyici ister (go.dev race_detector
+  sayfası) → `ci.sh`'a değil, `scripts/test-race.sh` + CI'da ayrı `race`
+  işi. Gönderilen her şey `CGO_ENABLED=0` kaldı. Tek yarış testteydi (önceki
+  not). Yeni log dosyasındaki kilidi silen mutasyon düz testte görünmez,
+  `-race` altında 7 hata.
+- **PostgreSQL CI'da:** ayrı `postgres` işi, `test-postgres.sh` olduğu gibi.
+- **Log:** compose'daki her servise `x-logging` (json-file, 10m×3; Docker
+  varsayılanı sınırsız). launchd dosyayı bir kez açtığı için newsyslog işe
+  yaramaz → `EVOMEM_ACCESS_LOG=<yol>`: süreç 10 MB'da `.1`'e taşır; plist
+  bunu kullanıyor. journald kendi kırpıyor.
+- **Yedek:** `pg_dump -Fc` + `pg_restore --clean --if-exists --no-owner`,
+  geçici `postgres:17-alpine` üzerinde gerçek evomem deposuyla denendi
+  (yedek sonrası eklenen not geri yüklemede gitti; boş veritabanına geri
+  yükleme tüm notları ve kelime parçası aramasını getirdi). Kayıtlar
+  (`/data`) kopyası denenmedi.
+- **İmaj:** `image.yml`, yalnız `v*` etiketinde, GHCR, amd64+arm64,
+  provenance. Action'lar commit'e sabit, girdiler her birinin `action.yml`'ından
+  okundu. Dockerfile derleme aşaması `$BUILDPLATFORM`'da çapraz derliyor;
+  yerelde iki platform derlendi, amd64 imajı x86_64 çalıştırdı. **İş akışı
+  hiç koşmadı.**
+- **Kurulum:** `scripts/install.sh` (SHA256SUMS'ta yoksa ya da tutmazsa
+  reddeder), `scripts/test-install.sh` sahte sürümle çevrimdışı, `ci.sh`
+  içinde. v0.1.1'e karşı gerçekten kuruldu. `releases/download/<tag>/`
+  URL'si GitHub belgesinde yok; v0.1.1 indirmesiyle doğrulandı.
+- **Yolda bulunan güvenlik hatası (şablonlar):** `scripts/evomem.plist` ve
+  `evomem.service` sırları dosya yolu olarak veriyordu
+  (`EVOMEM_TELEGRAM_SECRET=~/.evomem/telegram_secret`), ama kod hiçbirini
+  dosyadan okumuyor → yol dizgisinin kendisi sır oluyordu, tahmin edilebilir.
+  `EVOMEM_INGEST_TOKEN` hiçbir yerde okunmuyor (artık `EVOMEM_API_TOKEN`).
+  Düzeltme: değerler boş (boş sır = uç nokta kapalı, ADR-0010), açıklama
+  eklendi. Bu şablonla kurulmuş bir sunucu varsa sırları değiştirilmeli.
+- Açık: v0.2.0 etiketi [SEN]; GHCR paketini public yapmak [SEN].
+
+## 2026-12-12 — Faz 10 tamam: kümelerin salt okunur kopyası (ADR-0049)
+
+- `ClusterService.listKept/getKept`: sunucu yanıt verirse yanıtı
+  `cluster_cache`'e (telefon şeması 7, eklemeli) yazar; **hiç yanıt yoksa**
+  (bağlantı yok/zaman aşımı → `ClusterFailure.noAnswer`) kopyayı tarihiyle
+  döndürür. 401/500 gibi bir ret kopyayla örtülmez. Anahtar = sunucu adresi
+  + yol (başka sunucunun ya da projenin kopyası gösterilmez). Düzenleme
+  yanıtı kopyayı günceller, silme unutur.
+- Ekranlar: "Offline: …" uyarısı + zaman; Rename/Delete/Take out kapalı.
+- Testler: 7 servis/disk testi, 2 widget testi, v3→v7 göç testi; 4 mutasyon
+  yakalandı. 225 Flutter testi geçiyor.
+- Bedeller ADR'de: üçüncü taraf metin telefonda kalıcı, kopya eskiyebilir,
+  hiç açılmamış grubun ayrıntısı yok, süre dolumu yok.
+- Plan: çakışma kuralı ve çekme sınırı kutuları gerekçesiyle üstü çizildi.
+- Açık: gerçek telefonda uçak modunda deneme [SEN].
