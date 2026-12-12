@@ -4889,3 +4889,9 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 - **Yapılmadı:** arka planda kayıt ve paylaşım menüsü — ikisi de cihaz ve
   yerel kod ister; paylaşım bir eklenti (yeni bağımlılık, ADR-0002) kararı.
 - Açık: gerçek telefonda deneme [SEN]; Türkçenin ekranda okunması [SEN].
+- #32–#37 kullanıcı tarafından 2026-12-12 10:27'de birleştirildi (yukarıdan
+  aşağı; hepsi #32'nin squash'ıyla `main`'e indi). `main`'in ağacı Faz 10
+  dalının ağacıyla birebir aynıydı; `main` dala `-s ours` ile birleştirildi
+  ve PR #38'in tabanı `main` yapıldı. İkinci commit'in mesajındaki "sync
+  status dizeleri bu commit'te taşındı" satırı yanlış (ilk commit'te
+  taşındılar); geçmişi yeniden yazmak engellendi, PR'da not edildi.

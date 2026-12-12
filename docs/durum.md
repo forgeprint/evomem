@@ -6,19 +6,12 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 
 Son güncelleme: 2026-12-12 · Sürüm: **v0.1.1 yayında**
 
-**Faz 9–12 yığılı PR'larda bitti** (2026-12-12): #35 Faz 9 → #36 Faz 12 →
-#37 Faz 10 → Faz 11 PR'ı. Birleştirme sırası: #34 → #32 → #33 → #35 → #36 →
-#37 → Faz 11. Hiçbiri birleşmedi.
+**`main`'de Faz 13, anlam tabanı, Faz 9, 12 ve 10 var** (2026-12-12 10:28):
+#34 ve #32 `main`'e; #33, #35, #36, #37 kendi altındaki dala birleşti ve #32'nin
+squash'ıyla `main`'e indi. **Faz 11: PR #38**, tabanı `main`, birleşmeyi bekliyor.
 
 `main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
-(1d326dc). **Faz 13'ün kod işleri bitti**: PR #32 (`recall-without-model`),
-ADR-0045. Üstüne **anlam tabanı** işi: PR #33 (`meaning-only-hits`, #32'nin
-üstünde), ADR-0046. İkisi de birleşmeyi bekliyor; `flutter` kontrolü
-`main`'de #29'dan beri kırmızı (very_good_analysis 11.1.0 Dart ^3.14
-istiyor, CI 3.13.4'e sabitli). **PR #34** onu 11.0.0'a geri alıyor; önce o
-birleşmeli. Yerel Flutter
-SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
-çözemiyor; mobil kontrolleri GitHub CI koşuyor.
+(1d326dc). very_good_analysis #34 ile 11.0.0'a geri alındı.
 
 ---
 
@@ -34,11 +27,11 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 6 Temizlik ve gerçeklik | kod işleri tamam; üç [SEN] maddesi açık |
 | 7 MCP erişimi | kod işleri tamam (ADR-0041, ADR-0042); gerçek istemciyle deneme [SEN] |
 | 8 Geri çağırma kalitesi | tamam; gerçek modelle ölçüldü (ADR-0043) |
-| 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, PR #35; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
-| 10 Küme sync | Tamam (ADR-0049, dal `phase-10-offline-clusters`): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
-| 11 Mobil | Kısmen (ADR-0050, dal `phase-11-mobile`): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
-| 12 İşletim | Tamam (ADR-0048, dal `phase-12-ops`): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
-| 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), PR #32; 1a [SEN] |
+| 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, `main`'de; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
+| 10 Küme sync | Tamam (ADR-0049, `main`'de): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
+| 11 Mobil | Kısmen (ADR-0050, PR #38): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
+| 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
+| 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
 kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
