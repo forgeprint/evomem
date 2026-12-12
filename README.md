@@ -106,6 +106,9 @@ curl -fsSLO https://raw.githubusercontent.com/forgeprint/evomem/main/scripts/ins
 sh install.sh            # or: sh install.sh v0.2.0
 ```
 
+The phone app is installed from here onto your own phone, not from a store:
+[docs/phone.md](docs/phone.md).
+
 The server is also an image, `ghcr.io/forgeprint/evomem`, for amd64 and arm64,
 published from a tag with a provenance attestation beside it (ADR-0048).
 

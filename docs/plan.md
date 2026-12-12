@@ -233,13 +233,20 @@ Düzenleme yalnız çevrimiçi kalır, çakışma kuralı gerekmez; çekme sın�
 Önce karar: mağaza dağıtımı isteniyor mu (TestFlight / Play).
 **Karar verildi (2026-12-12, kullanıcı):** **mağaza yok**, kişisel kurulum
 (Xcode / adb). Release imzası kullanıcının yerel anahtarı.
-- [ ] Türkçe l10n (`app_tr.arb`); l10n dışındaki ~50 `Text` sabiti
-- [ ] Kalan dokuz ekranda `meetsGuideline` testleri
+- [x] Türkçe l10n — 2026-12-12 (ADR-0050): 193 anahtar, `app_tr.arb`;
+      ekranlardaki ~150 sabit dize l10n'a taşındı. Türkçeyi başka biri ekranda
+      okumadı
+- [x] Kalan dokuz ekranda `meetsGuideline` testleri — 2026-12-12,
+      `test/ui/accessibility_test.dart`. İki gerçek hata buldu: etiketsiz geri
+      düğmesi (Ayarlar, Eşitleme), 3.33:1 kırmızı metin
 - [ ] **[SEN]** Gerçek telefonda deneme
-- [ ] Android release imzası (`build.gradle.kts:48` debug anahtarını kullanıyor)
+- [x] Android release imzası — 2026-12-12 (ADR-0050): `android/key.properties`
+      varsa o anahtar, yoksa debug. Yerelde iki yolla APK derlenip imzacı
+      doğrulandı. `docs/phone.md`
 - [ ] Arka planda kayıt (`UIBackgroundModes`, `FOREGROUND_SERVICE`) — Faz 3'ün
-      yapılmayan yarısı
-- [ ] Paylaşım menüsünden not alma
+      yapılmayan yarısı. 2026-12-12: yapılmadı; cihazsız doğrulanamaz
+- [ ] Paylaşım menüsünden not alma — 2026-12-12: yapılmadı; yerel kod ve
+      cihaz ister, yeni bağımlılık (ADR-0002) kararı gerekir
 
 ## Faz 12: İşletme ve dağıtım
 Önce karar: CI'a `-race` / staticcheck eklemek (ADR-0001, ADR-0002); imajın

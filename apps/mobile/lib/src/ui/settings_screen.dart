@@ -5,11 +5,11 @@ import 'package:evomem_mobile/src/audio/recording_store.dart';
 import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/state/notes_notifier.dart';
 import 'package:evomem_mobile/src/sync/sync_service.dart';
+import 'package:evomem_mobile/src/ui/back_to.dart';
 import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 
 /// Settings screen for the app.
@@ -141,10 +141,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.settings),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go(const NotesListRoute().location),
-        ),
+        // BackTo, not a bare IconButton: it carries the label a screen
+        // reader reads out, which this one had not.
+        leading: BackTo(const NotesListRoute().location),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -302,7 +301,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     title: Text(
                       context.l10n.clearAllLocal,
-                      style: const TextStyle(color: Colors.red),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                     onTap: () => unawaited(_confirmClearData()),
                   ),
@@ -401,7 +402,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
             child: Text(
               context.l10n.clear,
-              style: const TextStyle(color: Colors.red),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
         ],
@@ -425,7 +426,7 @@ class _ConfigRow extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: Colors.grey[600]),
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         Text(
           value,

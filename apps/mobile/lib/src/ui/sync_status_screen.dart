@@ -5,10 +5,10 @@ import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/state/notes_notifier.dart';
 import 'package:evomem_mobile/src/storage/database.dart';
 import 'package:evomem_mobile/src/sync/sync_service.dart';
+import 'package:evomem_mobile/src/ui/back_to.dart';
 import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 /// Sync status screen showing sync state and manual sync trigger.
 class SyncStatusScreen extends ConsumerStatefulWidget {
@@ -152,10 +152,9 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.syncStatus),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go(const NotesListRoute().location),
-        ),
+        // BackTo, not a bare IconButton: it carries the label a screen
+        // reader reads out, which this one had not.
+        leading: BackTo(const NotesListRoute().location),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -200,14 +199,19 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
                               color: Theme.of(context).colorScheme.primary,
                             )
                           : _lastError != null
-                          ? const TextStyle(color: Colors.red)
+                          ? TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            )
                           : null,
                     ),
                     if (_lastError != null) ...[
                       const SizedBox(height: 8),
                       Text(
                         _lastError!,
-                        style: const TextStyle(color: Colors.red, fontSize: 12),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ],
@@ -246,7 +250,9 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
                     const SizedBox(height: 16),
                     Text(
                       l10n.syncConfigureHint,
-                      style: const TextStyle(color: Colors.grey),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Text(

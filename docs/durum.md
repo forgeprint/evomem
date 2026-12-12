@@ -4,7 +4,12 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-11 · Sürüm: **v0.1.1 yayında**
+Son güncelleme: 2026-12-12 · Sürüm: **v0.1.1 yayında**
+
+**Faz 9–12 yığılı PR'larda bitti** (2026-12-12): #35 Faz 9 → #36 Faz 12 →
+#37 Faz 10 → Faz 11 PR'ı. Birleştirme sırası: #34 → #32 → #33 → #35 → #36 →
+#37 → Faz 11. Hiçbiri birleşmedi.
+
 `main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
 (1d326dc). **Faz 13'ün kod işleri bitti**: PR #32 (`recall-without-model`),
 ADR-0045. Üstüne **anlam tabanı** işi: PR #33 (`meaning-only-hits`, #32'nin
@@ -31,10 +36,8 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 8 Geri çağırma kalitesi | tamam; gerçek modelle ölçüldü (ADR-0043) |
 | 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, PR #35; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
 | 10 Küme sync | Tamam (ADR-0049, dal `phase-10-offline-clusters`): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
+| 11 Mobil | Kısmen (ADR-0050, dal `phase-11-mobile`): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
 | 12 İşletim | Tamam (ADR-0048, dal `phase-12-ops`): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
-| 10 Küme sync | karar bekliyor |
-| 11 Mobil ürünleşme | karar bekliyor |
-| 12 İşletme ve dağıtım | karar bekliyor |
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), PR #32; 1a [SEN] |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
@@ -63,7 +66,7 @@ apps/mobile        Flutter (Riverpod, go_router, sqflite, very_good_analysis, l1
                    aynı kod tarayıcıda da koşuyor (`apps/web` boş)
 ```
 
-Go şema sürümü **8**, mobil şema **v6**. Go bağımlılıkları yalnızca
+Go şema sürümü **8**, mobil şema **v7**. Go bağımlılıkları yalnızca
 `modernc.org/sqlite` ve `jackc/pgx/v5`, ikisi de vendor'lı ve saf Go. Sürümler
 `go.mod` ve `apps/mobile/pubspec.yaml`'da; dependabot güncelliyor, buraya
 yazılmıyor.
@@ -122,7 +125,13 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
 7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
-   sonra taslağı oku ve yayınla (ADR-0017).
+   sonra taslağı oku ve yayınla (ADR-0017). İlk `v*` etiketi `image.yml`'ı
+   ilk kez koşturur (hiç koşmadı); sonra GHCR'de `evomem` paketini public yap.
+8. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
+   `key.properties` yaz, kur; uçak modunda Gruplar ekranı (ADR-0049); Türkçe
+   metinleri ekranda oku.
+9. **GitHub bağlayıcısını gerçek token'la dene**; Apple Notes kısayolunu
+   cihazda kur (`docs/api.md`).
 
 ## Sırada — kod
 
@@ -164,11 +173,9 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   `evomem export`, ADR-0044. Faz 9'da kalan: Apple Notes (Shortcuts),
   ikinci çekme bağlayıcısı, toplu onayın yeniden ölçümü — her biri sırası
   gelince ayrı karar.
-- **Faz 10–12'nin her biri bir kararla başlıyor**; karar verilmeden ve
-  ADR'si yazılmadan kod yazılmaz. Açık kararlar:
-  - Faz 10: kümelerin sunucu → istemci yolu (ADR-0012, ADR-0024, ADR-0034)
-  - Faz 11: mağaza dağıtımı isteniyor mu
-  - Faz 12: CI'a `-race` / staticcheck (ADR-0001, ADR-0002); imajın yeri
+- **Faz 11'de kalan iki kutu** (arka planda kayıt, paylaşım menüsü) cihaz
+  ve yerel kod istiyor; paylaşım yeni bir eklenti, yani ADR-0002 kararı.
+  Kullanıcı karar verene kadar açık.
 - **Toplu onay — şimdilik yapılmamalı.** ADR-0021 bunu "sürtünme koruma mı
   tiyatro mu, kullanımla anlaşılacak" koşuluna bağladı. 2026-10-10'da ölçüldü:
   depoda 10 not, `tainted` olan 0. Faz 9'da yeniden ölçülecek.
@@ -185,14 +192,15 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
 - **Döküm kuyruğu üç sonla boşalıyor**: düştü (yeniden denenir), vazgeçildi
   (ses 24 saattir hiçbir yerde), içinde konuşma yok. `evomem transcribe
   -retry <id>` birini geri koyar. 24 saat seçilmiş bir sayı. → ADR-0039
-- **Sunucu erişim logu dönmüyor.** → ADR-0035
+- **Sunucu erişim logu 10 MiB'te `.1`'e dönüyor**, tek yedek. → ADR-0048
 - **Proje adları cihazda tutuluyor.** Proje bir tabloda satır değil; altına
   not dosyalanınca her yerde var olur.
 - **Web'de ayarlar origin başına.** `localhost:8080`'de kaydedilen adres
   `127.0.0.1:8080`'de yok.
 - **Tarayıcıda kayıt sayfa yenilenirse gider** (`recording_lost` işaretiyle,
   sessizce değil). → ADR-0029
-- **Kümeler çevrimdışı görünmüyor**; her açılışta sunucuya soruluyor. → ADR-0024
+- **Kümeler çevrimdışı salt okunur**: son cevabın kopyası gösterilir,
+  düzenleme kapalı. → ADR-0049
 - **Giriş yok, cihaz başına token var; token'ın süresi dolmuyor**, iptal
   ediliyor. Yalnızca HTTP'yi korur — veritabanı dosyası ya da DSN elinde olan
   her şeye sahip. → ADR-0030

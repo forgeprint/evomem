@@ -209,7 +209,7 @@ class NoteDetailScreen extends ConsumerWidget {
             },
             child: Text(
               context.l10n.delete,
-              style: const TextStyle(color: Colors.red),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
         ],
