@@ -5,6 +5,7 @@ import 'package:evomem_mobile/src/audio/recording_store.dart';
 import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/state/notes_notifier.dart';
 import 'package:evomem_mobile/src/sync/sync_service.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -72,17 +73,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Settings saved')));
+          .showSnackBar(SnackBar(content: Text(context.l10n.settingsSaved)));
     }
   }
 
   Future<void> _testConnection() async {
     if (_serverUrlController.text.isEmpty || _apiTokenController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter server URL and API token first'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.enterServerFirst)));
       return;
     }
 
@@ -101,15 +99,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) {
         if (response.statusCode == 200) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Connection successful!'),
+            SnackBar(
+              content: Text(context.l10n.connectionOk),
               backgroundColor: Colors.green,
             ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Connection failed: ${response.statusCode}'),
+              content: Text(context.l10n.connectionFailed(response.statusCode)),
               backgroundColor: Colors.red,
             ),
           );
@@ -119,7 +117,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Connection error: $e'),
+            content: Text(context.l10n.connectionError('$e')),
             backgroundColor: Colors.red,
           ),
         );
@@ -158,25 +156,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'API Configuration',
+                    context.l10n.apiConfiguration,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _serverUrlController,
-                    decoration: const InputDecoration(
-                      labelText: 'Server URL (e.g., http://192.168.1.100:8765)',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.serverUrlLabel,
+                      border: const OutlineInputBorder(),
                       hintText: 'http://localhost:8765',
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _apiTokenController,
-                    decoration: const InputDecoration(
-                      labelText: 'API Token (Bearer)',
-                      border: OutlineInputBorder(),
-                      hintText: 'Enter your bearer token',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.apiTokenLabel,
+                      border: const OutlineInputBorder(),
+                      hintText: context.l10n.apiTokenHint,
                     ),
                     obscureText: true,
                   ),
@@ -186,7 +184,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: _saveSettings,
-                          child: const Text('Save Settings'),
+                          child: Text(context.l10n.saveSettings),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -206,8 +204,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               : const Icon(Icons.cloud),
                           label: Text(
                             _testingConnection
-                                ? 'Testing...'
-                                : 'Test Connection',
+                                ? context.l10n.testing
+                                : context.l10n.testConnection,
                           ),
                         ),
                       ),
@@ -225,7 +223,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Sync Configuration',
+                    context.l10n.syncConfiguration,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 16),
@@ -239,10 +237,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _ConfigRow(
-                            label: 'Status',
+                            label: context.l10n.status,
                             value: initialized
-                                ? 'Configured'
-                                : 'Not configured',
+                                ? context.l10n.configured
+                                : context.l10n.notConfigured,
                             valueStyle: initialized
                                 ? const TextStyle(
                                     color: Colors.green,
@@ -256,17 +254,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           if (initialized && config != null) ...[
                             const SizedBox(height: 8),
                             _ConfigRow(
-                              label: 'Server',
+                              label: context.l10n.server,
                               value: config.serverUrl,
                             ),
                             const SizedBox(height: 8),
                             _ConfigRow(
-                              label: 'Batch Size',
-                              value: '${config.batchSize} notes',
+                              label: context.l10n.batchSize,
+                              value: context.l10n.batchNotes(config.batchSize),
                             ),
                             const SizedBox(height: 8),
                             _ConfigRow(
-                              label: 'Timeout',
+                              label: context.l10n.timeout,
                               value: '${config.timeout.inSeconds}s',
                             ),
                           ],
@@ -286,13 +284,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Local Storage',
+                    context.l10n.localStorage,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 16),
                   ListTile(
                     leading: const Icon(Icons.storage),
-                    title: const Text('Database Path'),
+                    title: Text(context.l10n.databasePath),
                     subtitle: Text(_getDatabasePath()),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => unawaited(_showDatabaseInfo()),
@@ -302,9 +300,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Icons.delete_outline,
                       color: Colors.red,
                     ),
-                    title: const Text(
-                      'Clear All Local Data',
-                      style: TextStyle(color: Colors.red),
+                    title: Text(
+                      context.l10n.clearAllLocal,
+                      style: const TextStyle(color: Colors.red),
                     ),
                     onTap: () => unawaited(_confirmClearData()),
                   ),
@@ -319,17 +317,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('About', style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 16),
-                  const ListTile(
-                    leading: Icon(Icons.info_outline),
-                    title: Text('Version'),
-                    subtitle: Text('0.1.0'),
+                  Text(
+                    context.l10n.about,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  const ListTile(
-                    leading: Icon(Icons.code),
-                    title: Text('Open Source'),
-                    subtitle: Text('Apache-2.0 License'),
+                  const SizedBox(height: 16),
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(context.l10n.version),
+                    subtitle: const Text('0.1.0'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.code),
+                    title: Text(context.l10n.openSource),
+                    subtitle: Text(context.l10n.licence),
                   ),
                 ],
               ),
@@ -348,21 +349,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Database Info'),
+        title: Text(context.l10n.databaseInfo),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Path: $_getDatabasePath()'),
+            Text(context.l10n.dbPath('$_getDatabasePath()')),
             const SizedBox(height: 8),
-            const Text('Type: SQLite (sqflite)'),
-            const Text('Schema: Compatible with Evomem Go backend'),
+            Text(context.l10n.dbType),
+            Text(context.l10n.dbSchema),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
+            child: Text(context.l10n.ok),
           ),
         ],
       ),
@@ -374,11 +375,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear All Data?'),
-        content: const Text(
-          'This will delete all local notes and settings. '
-          'This cannot be undone.',
-        ),
+        title: Text(context.l10n.clearAllQ),
+        content: Text(context.l10n.clearAllBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -392,17 +390,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               // reports the data as cleared.
               final navigator = Navigator.of(context);
               final messenger = ScaffoldMessenger.of(context);
+              final cleared = context.l10n.allCleared;
 
               await _storage.deleteAll();
               await ref.read(notesProvider.notifier).replaceAll([]);
               ref.read(syncServiceProvider.notifier).dispose();
 
               navigator.pop();
-              messenger.showSnackBar(
-                const SnackBar(content: Text('All local data cleared')),
-              );
+              messenger.showSnackBar(SnackBar(content: Text(cleared)));
             },
-            child: const Text('Clear', style: TextStyle(color: Colors.red)),
+            child: Text(
+              context.l10n.clear,
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),

@@ -6,6 +6,7 @@ import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/rules/note.dart';
 import 'package:evomem_mobile/src/rules/note_rules.dart';
 import 'package:evomem_mobile/src/state/notes_notifier.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:evomem_mobile/src/ui/project_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,17 +88,17 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
         title: const ProjectPicker(),
         actions: [
           IconButton(
-            tooltip: 'Sources',
+            tooltip: context.l10n.sources,
             icon: const Icon(Icons.cloud_download_outlined),
             onPressed: () => context.go(const SourcesRoute().location),
           ),
           IconButton(
-            tooltip: 'Groups',
+            tooltip: context.l10n.groups,
             icon: const Icon(Icons.workspaces_outline),
             onPressed: () => context.go(const ClustersRoute().location),
           ),
           IconButton(
-            tooltip: 'Log',
+            tooltip: context.l10n.log,
             icon: const Icon(Icons.receipt_long_outlined),
             onPressed: () => context.go(const LogRoute().location),
           ),
@@ -215,7 +216,10 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
               ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(l10n.noteDeleted)));
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              context.l10n.delete,
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -271,7 +275,7 @@ class _NoteRow extends StatelessWidget {
           children: [
             IconButton(
               icon: Icon(isPinned ? Icons.push_pin : Icons.push_pin_outlined),
-              tooltip: isPinned ? 'Unpin' : 'Pin',
+              tooltip: isPinned ? context.l10n.unpin : context.l10n.pin,
               onPressed: onTogglePin,
             ),
             IconButton(
