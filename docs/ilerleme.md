@@ -4911,3 +4911,7 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   Her birinin ucu birleşmiş PR'ının başıyla aynıydı; `instruction-layer` ve
   `mcp-over-http`'nin üstündeki tek commit #26 ve #27'nin kendisiydi (yığılı
   taban), ikisi de #31 ile `main`'e indi.
+- Kalan dört birleşmiş dal da silindi (`dco-probe`, `kept-recordings`,
+  `pin-and-watch`, `transcription-honesty`; uçları PR başlarıyla aynı).
+  GitHub'da yalnız `main`, `notes-after-phase-11` (#39) ve dependabot dalları
+  kaldı.

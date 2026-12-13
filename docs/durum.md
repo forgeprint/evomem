@@ -109,9 +109,6 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 3. **Gerçek bot / gerçek Jira ile dene.** Adımlar `docs/api.md`'de.
 4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
-5. **Eski dallar:** birleşmiş 11 dal 2026-12-13'te silindi. Kalan dört
-   (`dco-probe`, `kept-recordings`, `pin-and-watch`, `transcription-honesty`)
-   de birleşmiş PR'ların dalları; silmek senin kararın.
 5a. **Faz 13 madde 1a:** gerçek istemcide 100.000 karakterlik notu
    `get_note` ile okumayı dene (yalnızca 1b'nin önceliğini belirler).
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
