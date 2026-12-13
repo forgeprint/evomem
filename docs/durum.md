@@ -4,7 +4,7 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-13 · Sürüm: **v0.1.1 yayında**; v0.2.0 etiketi bekliyor
+Son güncelleme: 2026-12-13 · Sürüm: **v0.1.1 yayında**; v0.2.0 etiketli, taslak yayın bekliyor
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
@@ -113,11 +113,10 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
    `get_note` ile okumayı dene (yalnızca 1b'nin önceliğini belirler).
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
-7. **v0.2.0 hazır** (bu PR birleşince): `git tag -a v0.2.0 -m "v0.2.0" &&
-   git push origin v0.2.0`. İki iş akışı koşar: `release.yml` taslak sürümü,
-   `image.yml` imajı (ilk kez; hiç koşmadı). Taslağın otomatik notlarını
-   `docs/releases/v0.2.0.md` ile değiştir, oku, yayınla (ADR-0017). Sonra
-   GHCR'de `evomem` paketini public yap ve `gh attestation verify
+7. **v0.2.0'ı yayınla.** Etiket atıldı (5b16104, 2026-12-13); taslak
+   sürümde beş ikili + `SHA256SUMS`, notlar `docs/releases/v0.2.0.md`'den
+   konuldu. Oku ve yayınla. Sonra GHCR'de `evomem` paketini public yap (şu an
+   private: dışarıdan 401) ve `gh attestation verify
    oci://ghcr.io/forgeprint/evomem:v0.2.0 --repo forgeprint/evomem` ile bak.
 8. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
    `key.properties` yaz, kur; uçak modunda Gruplar ekranı (ADR-0049); Türkçe
