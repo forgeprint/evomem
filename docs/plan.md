@@ -100,7 +100,7 @@ This step-by-step roadmap governs the iterative development of the Evomem Monore
       `evomem clusters` komutu → ADR-0023
 - [x] Kümelerin tarayıcıda görünmesi: `GET /clusters` + `lib/src/clusters/` + iki ekran
 - [x] Uygulamada proje seçimi (seçim hatırlanıyor; projeler depodan soruluyor)
-- [ ] Kümelerin senkronize olması (ADR-0012 yalnızca not ve mezar taşı taşıyor) → Faz 10
+- [x] Kümelerin senkronize olması → Faz 10, ADR-0049 (salt okunur kopya)
 
 ## Plan dışı: kaynak bağlayıcıları
 - [x] Çekme bağlayıcısı modeli + mühürlü kimlik bilgileri (şema 5) → ADR-0025
@@ -266,8 +266,8 @@ depodaki bir kurulum betiği (tap ayrı bir herkese açık depo ister).
       (GHCR, amd64+arm64, etikette; **hiç koşmadı**, ilk etiket sınar),
       `scripts/install.sh` (SHA256SUMS kontrolü; v0.1.1 ile gerçek denendi).
       Paket ilk yayında private başlar; public yapmak **[SEN]**
-- [ ] v0.2.0 — etiket **[SEN]**; #34 → #32 → #33 → #35 → Faz 12 PR'ı
-      birleşince
+- [ ] v0.2.0 — etiket **[SEN]**; önkoşul kalmadı, Faz 6–13 `main`'de
+      (d5014f8). İlk `v*` etiketi `image.yml`'ı ilk kez koşturur
 
 ## Faz 13: Uzun notlar ve model olmadan geri çağırma
 2026-12-11'de eklendi. Kaynak: `mksglu/context-mode`'un (ELv2) arama ve

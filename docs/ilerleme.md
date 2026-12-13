@@ -4895,3 +4895,23 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   ve PR #38'in tabanı `main` yapıldı. İkinci commit'in mesajındaki "sync
   status dizeleri bu commit'te taşındı" satırı yanlış (ilk commit'te
   taşındılar); geçmişi yeniden yazmak engellendi, PR'da not edildi.
+
+## 2026-12-13 — Notlar `main`'e göre
+
+- #38 (Faz 11) kullanıcı tarafından birleştirildi (d5014f8). Faz 6–13'ün kod
+  işleri `main`'de; açık PR yok; `main`'in CI'ı yeşil.
+- Auto-fix'i açma isteği izin denetiminde reddedildi; #38'in CI'ı zaten
+  yeşildi.
+- `durum.md`, `plan.md` güncellendi: v0.2.0'ın önkoşulu kalmadı; Faz 10'a
+  bağlanan "kümelerin senkronize olması" kutusu kapandı; birleşmiş dallar
+  silinmek üzere listelendi (karar kullanıcının).
+- Açık: arka planda kayıt ve paylaşım menüsü (karar), toplu onay ölçümü
+  (veri birikince), [SEN] listesi `durum.md`'de.
+- Kullanıcının isteğiyle birleşmiş 11 dal GitHub'da ve yerelde silindi.
+  Her birinin ucu birleşmiş PR'ının başıyla aynıydı; `instruction-layer` ve
+  `mcp-over-http`'nin üstündeki tek commit #26 ve #27'nin kendisiydi (yığılı
+  taban), ikisi de #31 ile `main`'e indi.
+- Kalan dört birleşmiş dal da silindi (`dco-probe`, `kept-recordings`,
+  `pin-and-watch`, `transcription-honesty`; uçları PR başlarıyla aynı).
+  GitHub'da yalnız `main`, `notes-after-phase-11` (#39) ve dependabot dalları
+  kaldı.

@@ -4,14 +4,12 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-12 · Sürüm: **v0.1.1 yayında**
+Son güncelleme: 2026-12-13 · Sürüm: **v0.1.1 yayında**; v0.2.0 etiketi bekliyor
 
-**`main`'de Faz 13, anlam tabanı, Faz 9, 12 ve 10 var** (2026-12-12 10:28):
-#34 ve #32 `main`'e; #33, #35, #36, #37 kendi altındaki dala birleşti ve #32'nin
-squash'ıyla `main`'e indi. **Faz 11: PR #38**, tabanı `main`, birleşmeyi bekliyor.
-
-`main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
-(1d326dc). very_good_analysis #34 ile 11.0.0'a geri alındı.
+**Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok.
+`main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
+Kalanların çoğu cihazda ya da gerçek hizmetle deneme **[SEN]**; kodda kalan
+iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 
 ---
 
@@ -29,7 +27,7 @@ squash'ıyla `main`'e indi. **Faz 11: PR #38**, tabanı `main`, birleşmeyi bekl
 | 8 Geri çağırma kalitesi | tamam; gerçek modelle ölçüldü (ADR-0043) |
 | 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, `main`'de; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
 | 10 Küme sync | Tamam (ADR-0049, `main`'de): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
-| 11 Mobil | Kısmen (ADR-0050, PR #38): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
+| 11 Mobil | Kısmen (ADR-0050, `main`'de): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
 | 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 
@@ -111,8 +109,6 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 3. **Gerçek bot / gerçek Jira ile dene.** Adımlar `docs/api.md`'de.
 4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
-5. **Eski dallar:** `instruction-layer`, `mcp-over-http`, `recall-quality`,
-   `markdown-io` — hepsi `main`'de; silmek senin kararın.
 5a. **Faz 13 madde 1a:** gerçek istemcide 100.000 karakterlik notu
    `get_note` ile okumayı dene (yalnızca 1b'nin önceliğini belirler).
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
@@ -150,7 +146,7 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   kaldı. Yalnız anlamla bulunan isabet `meaning_only` + `similarity`
   taşıyor; `search_notes` "may not be about it" diyor. 11 sızıntının 11'i
   işaretli, recall değişmedi.
-- **Faz 9–12 bitti (2026-12-12)**: 9, 10, 12 `main`'de; 11 PR #38'de. Her
+- **Faz 9–12 bitti**, hepsi `main`'de (11'in iki kutusu hariç). Her
   fazın kararı ve sapması `plan.md`'de, kayıtları ADR-0047–0050.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
