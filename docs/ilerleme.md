@@ -4907,3 +4907,7 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   silinmek üzere listelendi (karar kullanıcının).
 - Açık: arka planda kayıt ve paylaşım menüsü (karar), toplu onay ölçümü
   (veri birikince), [SEN] listesi `durum.md`'de.
+- Kullanıcının isteğiyle birleşmiş 11 dal GitHub'da ve yerelde silindi.
+  Her birinin ucu birleşmiş PR'ının başıyla aynıydı; `instruction-layer` ve
+  `mcp-over-http`'nin üstündeki tek commit #26 ve #27'nin kendisiydi (yığılı
+  taban), ikisi de #31 ile `main`'e indi.
