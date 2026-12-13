@@ -4930,3 +4930,20 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 - Mobil `pubspec.yaml` sürümü (0.1.0+1) değiştirilmedi: uygulama sürüm
   çıktılarında değil.
 - Açık: etiket ve yayın **[SEN]**; `image.yml`'ın ilk koşusu.
+
+## 2026-12-13 — v0.2.0 etiketi
+
+- Kullanıcının isteğiyle etiketi ben attım: `main`'in CI'ı (5b16104, beş iş)
+  yeşil olduktan sonra, annotated `v0.2.0`. Kullanıcının attığı etiket
+  GitHub'a hiç ulaşmamıştı.
+- `release` ve `image` ilk koşuda geçti. Taslakta beş ikili + `SHA256SUMS`;
+  indirilen darwin-arm64'ün özeti tuttu, `gh attestation verify` exit 0.
+- İmaj: `v0.2.0` ve `latest` aynı özette (sha256:dad0dd3…), amd64+arm64,
+  attestation oluşturuldu ve depoya yüklendi (iş günlüğünden). Dışarıdan
+  bakılamadı: paket private, anonim token 401; `gh`'nin token'ında
+  `read:packages` yok. Public yapılınca `gh attestation verify oci://…`.
+- Taslağın otomatik notları `docs/releases/v0.2.0.md` ile değiştirildi;
+  taslak yayınlanmadı **[SEN]**.
+- Not: `Dockerfile.server` `golang:1.27-alpine` kullanıyor, `go.mod` 1.26;
+  derleme geçti, uyumsuzluk değil, ama `skills-go.md`'deki "1.26" satırıyla
+  birlikte okunmalı.
