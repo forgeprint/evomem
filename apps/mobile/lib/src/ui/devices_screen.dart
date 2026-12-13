@@ -5,6 +5,7 @@ import 'package:evomem_mobile/src/tokens/token_providers.dart';
 import 'package:evomem_mobile/src/ui/back_to.dart';
 import 'package:evomem_mobile/src/ui/clusters_screen.dart'
     show explainClusterProblem;
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:evomem_mobile/src/ui/waiting_on_server.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,7 +42,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   void _report(ClusterFailure failure) {
     _say(
       failure.detail.isEmpty
-          ? explainClusterProblem(failure.problem)
+          ? explainClusterProblem(context, failure.problem)
           : failure.detail,
     );
   }
@@ -49,7 +50,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   Future<void> _create() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      _say('Give it a name, so you can tell it from the others.');
+      _say(context.l10n.nameTheDevice);
       return;
     }
 
@@ -79,7 +80,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text('Token for $name'),
+        title: Text(context.l10n.tokenFor(name)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,11 +90,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               style: const TextStyle(fontFamily: 'monospace'),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'This is the only time it is shown. The server keeps a hash, '
-              'so nothing can read it back — if it is lost, revoke it and '
-              'make another.',
-            ),
+            Text(context.l10n.tokenShownOnce),
           ],
         ),
         actions: [
@@ -102,11 +99,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               await Clipboard.setData(ClipboardData(text: secret));
               if (context.mounted) Navigator.of(context).pop();
             },
-            child: const Text('Copy and close'),
+            child: Text(context.l10n.copyAndClose),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
         ],
       ),
@@ -118,7 +115,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       final service = await ref.read(tokenServiceProvider.future);
       await service.revoke(token.id);
       if (!mounted) return;
-      _say('${token.name} is refused from its next request');
+      _say(context.l10n.revokedNext(token.name));
       ref.invalidate(deviceTokensProvider);
     } on ClusterFailure catch (failure) {
       if (!mounted) return;
@@ -132,40 +129,36 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Devices'),
+        title: Text(context.l10n.devices),
         leading: BackTo(const SourcesRoute().location),
         actions: [
           IconButton(
-            tooltip: 'Reload',
+            tooltip: context.l10n.reload,
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(deviceTokensProvider),
           ),
         ],
       ),
       body: tokens.when(
-        loading: () => const WaitingOnServer(),
+        loading: WaitingOnServer.new,
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
               error is ClusterFailure
                   ? (error.detail.isEmpty
-                        ? explainClusterProblem(error.problem)
+                        ? explainClusterProblem(context, error.problem)
                         : error.detail)
-                  : 'Could not load the devices.',
+                  : context.l10n.devicesLoadFailed,
               textAlign: TextAlign.center,
             ),
           ),
         ),
         data: (list) => ListView(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Evomem has no accounts. A token is how a device says it is '
-                'yours, and having one each is what makes losing a phone '
-                'cost a phone.',
-              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(context.l10n.noAccounts),
             ),
             for (final token in list)
               _TokenRow(token: token, onRevoke: () => _revoke(token)),
@@ -176,23 +169,25 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Add a device',
+                    context.l10n.addDevice,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _name,
-                    decoration: const InputDecoration(
-                      labelText: 'Name',
-                      hintText: 'phone, browser, shortcut',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.name,
+                      hintText: context.l10n.deviceNameHint,
+                      border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) => _busy ? null : _create(),
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: _busy ? null : _create,
-                    child: Text(_busy ? 'Making…' : 'Make a token'),
+                    child: Text(
+                      _busy ? context.l10n.making : context.l10n.makeToken,
+                    ),
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -217,11 +212,11 @@ class _TokenRow extends StatelessWidget {
       if (token.prefix.isNotEmpty) 'evm_${token.prefix}_…',
       // What makes revoking a decision rather than a guess.
       if (token.isRevoked)
-        'revoked ${_day(token.revokedAt!)}'
+        context.l10n.revokedOn(_day(token.revokedAt!))
       else if (token.lastUsedAt != null)
-        'last used ${_day(token.lastUsedAt!)}'
+        context.l10n.lastUsedOn(_day(token.lastUsedAt!))
       else
-        'never used',
+        context.l10n.neverUsed,
     ];
 
     return ListTile(
@@ -238,7 +233,7 @@ class _TokenRow extends StatelessWidget {
       trailing: token.isRevoked
           ? null
           : IconButton(
-              tooltip: 'Revoke',
+              tooltip: context.l10n.revoke,
               icon: const Icon(Icons.block),
               onPressed: onRevoke,
             ),

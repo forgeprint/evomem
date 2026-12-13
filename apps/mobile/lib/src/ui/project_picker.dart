@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:evomem_mobile/src/state/notes_notifier.dart';
 import 'package:evomem_mobile/src/storage/notes_store.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,7 +21,7 @@ class ProjectPicker extends ConsumerWidget {
     final projects = ref.watch(projectsProvider);
 
     return PopupMenuButton<String>(
-      tooltip: 'Switch project',
+      tooltip: context.l10n.switchProject,
       onSelected: (value) async {
         if (value != _newProject) {
           ref.read(currentProjectProvider.notifier).select(value);
@@ -60,7 +61,7 @@ class ProjectPicker extends ConsumerWidget {
                     project.projectId != defaultProjectId)
                   IconButton(
                     icon: const Icon(Icons.close, size: 16),
-                    tooltip: 'Forget this name',
+                    tooltip: context.l10n.forgetName,
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       Navigator.of(context).pop();
@@ -80,13 +81,13 @@ class ProjectPicker extends ConsumerWidget {
             ),
           ),
         const PopupMenuDivider(),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _newProject,
           child: Row(
             children: [
-              Icon(Icons.add, size: 18),
-              SizedBox(width: 12),
-              Text('New project…'),
+              const Icon(Icons.add, size: 18),
+              const SizedBox(width: 12),
+              Text(context.l10n.newProjectEllipsis),
             ],
           ),
         ),
@@ -117,28 +118,28 @@ class ProjectPicker extends ConsumerWidget {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('New project'),
+        title: Text(context.l10n.newProject),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Name',
+          decoration: InputDecoration(
+            labelText: context.l10n.name,
             // Short enough to fit: the old sentence was clipped to
             // "It exists once a note is filed un…", so the one line that
             // explained the behaviour never reached anybody.
-            helperText: 'Kept here until you write in it',
-            border: OutlineInputBorder(),
+            helperText: context.l10n.keptUntilWritten,
+            border: const OutlineInputBorder(),
           ),
           onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Switch to it'),
+            child: Text(context.l10n.switchToIt),
           ),
         ],
       ),

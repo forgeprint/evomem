@@ -4,16 +4,14 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-11 · Sürüm: **v0.1.1 yayında**
+Son güncelleme: 2026-12-12 · Sürüm: **v0.1.1 yayında**
+
+**`main`'de Faz 13, anlam tabanı, Faz 9, 12 ve 10 var** (2026-12-12 10:28):
+#34 ve #32 `main`'e; #33, #35, #36, #37 kendi altındaki dala birleşti ve #32'nin
+squash'ıyla `main`'e indi. **Faz 11: PR #38**, tabanı `main`, birleşmeyi bekliyor.
+
 `main`'de Faz 6–9'un kodu var: #31, 2026-12-11'de squash ile birleşti
-(1d326dc). **Faz 13'ün kod işleri bitti**: PR #32 (`recall-without-model`),
-ADR-0045. Üstüne **anlam tabanı** işi: PR #33 (`meaning-only-hits`, #32'nin
-üstünde), ADR-0046. İkisi de birleşmeyi bekliyor; `flutter` kontrolü
-`main`'de #29'dan beri kırmızı (very_good_analysis 11.1.0 Dart ^3.14
-istiyor, CI 3.13.4'e sabitli). **PR #34** onu 11.0.0'a geri alıyor; önce o
-birleşmeli. Yerel Flutter
-SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
-çözemiyor; mobil kontrolleri GitHub CI koşuyor.
+(1d326dc). very_good_analysis #34 ile 11.0.0'a geri alındı.
 
 ---
 
@@ -29,13 +27,11 @@ SDK, `main`'deki very_good_analysis 11.1.0'ı (#29, Dart ^3.14 istiyor)
 | 6 Temizlik ve gerçeklik | kod işleri tamam; üç [SEN] maddesi açık |
 | 7 MCP erişimi | kod işleri tamam (ADR-0041, ADR-0042); gerçek istemciyle deneme [SEN] |
 | 8 Geri çağırma kalitesi | tamam; gerçek modelle ölçüldü (ADR-0043) |
-| 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, PR #35; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
-| 10 Küme sync | Tamam (ADR-0049, dal `phase-10-offline-clusters`): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
-| 12 İşletim | Tamam (ADR-0048, dal `phase-12-ops`): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
-| 10 Küme sync | karar bekliyor |
-| 11 Mobil ürünleşme | karar bekliyor |
-| 12 İşletme ve dağıtım | karar bekliyor |
-| 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), PR #32; 1a [SEN] |
+| 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, `main`'de; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
+| 10 Küme sync | Tamam (ADR-0049, `main`'de): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
+| 11 Mobil | Kısmen (ADR-0050, PR #38): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
+| 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
+| 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
 kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
@@ -54,7 +50,7 @@ shared/database    SQLite (tek yazıcılı iki havuz, FTS5) ve PostgreSQL arka u
 core/mcp           JSON-RPC, stdio ve HTTP; araçlar okur, önerir, gruplar
 core/api           HTTP girişi, not/küme/token/bağlantı/öneri uçları, sync uçları,
                    `/mcp`, Telegram ve Jira webhook'ları
-core/connect       çekme bağlayıcıları (Jira), mühürlü kimlik bilgileri
+core/connect       çekme bağlayıcıları (Jira, GitHub), mühürlü kimlik bilgileri
 core/organize      kümesiz notları bir modele gruplatır (OpenAI-uyumlu ya da Claude)
 core/sync          Remote arayüzü, worker, PostgreSQL transportu
 core/transcribe    ses dökümü, üç sonlu kuyruk
@@ -63,7 +59,7 @@ apps/mobile        Flutter (Riverpod, go_router, sqflite, very_good_analysis, l1
                    aynı kod tarayıcıda da koşuyor (`apps/web` boş)
 ```
 
-Go şema sürümü **8**, mobil şema **v6**. Go bağımlılıkları yalnızca
+Go şema sürümü **8**, mobil şema **v7**. Go bağımlılıkları yalnızca
 `modernc.org/sqlite` ve `jackc/pgx/v5`, ikisi de vendor'lı ve saf Go. Sürümler
 `go.mod` ve `apps/mobile/pubspec.yaml`'da; dependabot güncelliyor, buraya
 yazılmıyor.
@@ -122,7 +118,13 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
 7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
-   sonra taslağı oku ve yayınla (ADR-0017).
+   sonra taslağı oku ve yayınla (ADR-0017). İlk `v*` etiketi `image.yml`'ı
+   ilk kez koşturur (hiç koşmadı); sonra GHCR'de `evomem` paketini public yap.
+8. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
+   `key.properties` yaz, kur; uçak modunda Gruplar ekranı (ADR-0049); Türkçe
+   metinleri ekranda oku.
+9. **GitHub bağlayıcısını gerçek token'la dene**; Apple Notes kısayolunu
+   cihazda kur (`docs/api.md`).
 
 ## Sırada — kod
 
@@ -135,40 +137,30 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
   `POST /mcp` (ADR-0041), `/proposals` uçları ve paneldeki Öneriler ekranı
   (ADR-0042). Kalan [SEN]: Claude Code'dan (`claude mcp add --transport
   http`) ve tünel arkasından claude.ai'dan gerçek istemciyle deneme.
-- **Faz 13'ün kod işleri bitti** (`recall-without-model`, push edilmedi).
+- **Faz 13'ün kod işleri bitti** (`main`'de).
   `get_note` 20.000 karakterlik parçalar; "biri hariç hepsi" ikinci turu
   (`partial`); kelime parçası için trigram dizini, şema 8. Modelsiz tam
   metin: ADR-0043 kümesi 0.087 → 0.152, kelime parçası / tanımlayıcı / yol
   / fazla kelime → 1.0; hibrit 0.696 → 0.739; yok-konu sorguları tam
   metinde 0, hibritte 11, Faz 13'ten önceyle aynı (ADR-0045 §7). pg_trgm
   kuramayan bir PostgreSQL rolünün deposu yine açılıyor, yalnız kelime
-  parçası araması kapalı. PR #32.
-- **Anlam tabanı: etiketlendi, giderilmedi** (ADR-0046, PR #33). Hiçbir eşik
+  parçası araması kapalı.
+- **Anlam tabanı: etiketlendi, giderilmedi** (ADR-0046, `main`'de). Hiçbir eşik
   konusuz sorguları doğru isabetlerden ayırmıyor (ölçüldü); taban 0.25'te
   kaldı. Yalnız anlamla bulunan isabet `meaning_only` + `similarity`
   taşıyor; `search_notes` "may not be about it" diyor. 11 sızıntının 11'i
   işaretli, recall değişmedi.
-- **Faz 9–12'nin kararları verildi (2026-12-12)**, `plan.md`'de her fazın
-  başında. Sıra: Faz 9 (Apple Notes tarifi, GitHub bağlayıcısı) → Faz 12
-  (`-race`, yedek, log, PostgreSQL CI'da, GHCR) → Faz 10 (küme önbelleği) →
-  Faz 11 (l10n, erişilebilirlik, imza, arka plan, paylaşım). Her faz
-  #33'ün üstüne yığılan bir PR; #34'ün iki commit'i dala alındı (cherry-pick).
+- **Faz 9–12 bitti (2026-12-12)**: 9, 10, 12 `main`'de; 11 PR #38'de. Her
+  fazın kararı ve sapması `plan.md`'de, kayıtları ADR-0047–0050.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
   büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Denenmedi: compose'daki `server`'ın `embedder`'a ağ
   üzerinden ulaşması (ölçüm geçici, loopback'e açılmış bir konteynerle
   yapıldı).
-- **Faz 9 başladı: Markdown içe/dışa aktarım bitti** (PR #31'in üçüncü
-  commit'i). `evomem import` /
-  `evomem export`, ADR-0044. Faz 9'da kalan: Apple Notes (Shortcuts),
-  ikinci çekme bağlayıcısı, toplu onayın yeniden ölçümü — her biri sırası
-  gelince ayrı karar.
-- **Faz 10–12'nin her biri bir kararla başlıyor**; karar verilmeden ve
-  ADR'si yazılmadan kod yazılmaz. Açık kararlar:
-  - Faz 10: kümelerin sunucu → istemci yolu (ADR-0012, ADR-0024, ADR-0034)
-  - Faz 11: mağaza dağıtımı isteniyor mu
-  - Faz 12: CI'a `-race` / staticcheck (ADR-0001, ADR-0002); imajın yeri
+- **Faz 11'de kalan iki kutu** (arka planda kayıt, paylaşım menüsü) cihaz
+  ve yerel kod istiyor; paylaşım yeni bir eklenti, yani ADR-0002 kararı.
+  Kullanıcı karar verene kadar açık.
 - **Toplu onay — şimdilik yapılmamalı.** ADR-0021 bunu "sürtünme koruma mı
   tiyatro mu, kullanımla anlaşılacak" koşuluna bağladı. 2026-10-10'da ölçüldü:
   depoda 10 not, `tainted` olan 0. Faz 9'da yeniden ölçülecek.
@@ -185,14 +177,15 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
 - **Döküm kuyruğu üç sonla boşalıyor**: düştü (yeniden denenir), vazgeçildi
   (ses 24 saattir hiçbir yerde), içinde konuşma yok. `evomem transcribe
   -retry <id>` birini geri koyar. 24 saat seçilmiş bir sayı. → ADR-0039
-- **Sunucu erişim logu dönmüyor.** → ADR-0035
+- **Sunucu erişim logu 10 MiB'te `.1`'e dönüyor**, tek yedek. → ADR-0048
 - **Proje adları cihazda tutuluyor.** Proje bir tabloda satır değil; altına
   not dosyalanınca her yerde var olur.
 - **Web'de ayarlar origin başına.** `localhost:8080`'de kaydedilen adres
   `127.0.0.1:8080`'de yok.
 - **Tarayıcıda kayıt sayfa yenilenirse gider** (`recording_lost` işaretiyle,
   sessizce değil). → ADR-0029
-- **Kümeler çevrimdışı görünmüyor**; her açılışta sunucuya soruluyor. → ADR-0024
+- **Kümeler çevrimdışı salt okunur**: son cevabın kopyası gösterilir,
+  düzenleme kapalı. → ADR-0049
 - **Giriş yok, cihaz başına token var; token'ın süresi dolmuyor**, iptal
   ediliyor. Yalnızca HTTP'yi korur — veritabanı dosyası ya da DSN elinde olan
   her şeye sahip. → ADR-0030

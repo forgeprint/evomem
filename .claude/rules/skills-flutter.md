@@ -46,8 +46,7 @@ enforce in passing.
 | - | - |
 | Golden tests on a pinned platform | None |
 | `integration_test/` journeys on a device | None; CI runs no device |
-| The four `meetsGuideline` checks on every screen | On one screen of ten |
-| No string literal in a `Text` widget | About fifty, in English |
+| A screen-reader, zoom and keyboard pass on a device | Not done; the four `meetsGuideline` checks run on every screen (ADR-0050) |
 
 `accessibility-specialist` is written for authored HTML: axe-core, Lighthouse,
 greps for `tabindex` and `outline: none`. There is no authored HTML here beyond

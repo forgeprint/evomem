@@ -4869,3 +4869,29 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   hiç açılmamış grubun ayrıntısı yok, süre dolumu yok.
 - Plan: çakışma kuralı ve çekme sınırı kutuları gerekçesiyle üstü çizildi.
 - Açık: gerçek telefonda uçak modunda deneme [SEN].
+
+## 2026-12-12 — Faz 11 (kısmen, ADR-0050)
+
+- **Türkçe:** `app_tr.arb` + ekranlardaki ~150 sabit dize ARB'ye (193
+  anahtar). İngilizce kelimesi kelimesine aynı kaldı (testler değişmedi);
+  tek değişen cümle ADR-0049'un geçersiz kıldığı "Groupings are not stored on
+  this device". `explainClusterProblem` artık `BuildContext` alıyor.
+  `context.l10n` uzantısı (`lib/src/ui/l10n.dart`). Taşıma: betikle, sonra
+  `const` sökülüp `dart fix` ile geri kondu. Her İngilizce anahtarın
+  Türkçesi olmasını bir test şart koşuyor.
+- **Erişilebilirlik:** 9 ekranda dört `meetsGuideline` denetimi. Buldukları:
+  Ayarlar ve Eşitleme'nin elle yazılmış geri düğmesi etiketsizdi → `BackTo`;
+  `Colors.red` metin 3.33:1 → `colorScheme.error` (gri metinler de
+  `onSurfaceVariant`).
+- **Android imzası:** `key.properties` (Flutter belgesindeki biçim) varsa o,
+  yoksa debug. Yerelde: anahtarsız APK `CN=Android Debug`, atılık anahtarla
+  o anahtar (apksigner). Atılık anahtar silindi. `docs/phone.md` kurulum.
+- **Yapılmadı:** arka planda kayıt ve paylaşım menüsü — ikisi de cihaz ve
+  yerel kod ister; paylaşım bir eklenti (yeni bağımlılık, ADR-0002) kararı.
+- Açık: gerçek telefonda deneme [SEN]; Türkçenin ekranda okunması [SEN].
+- #32–#37 kullanıcı tarafından 2026-12-12 10:27'de birleştirildi (yukarıdan
+  aşağı; hepsi #32'nin squash'ıyla `main`'e indi). `main`'in ağacı Faz 10
+  dalının ağacıyla birebir aynıydı; `main` dala `-s ours` ile birleştirildi
+  ve PR #38'in tabanı `main` yapıldı. İkinci commit'in mesajındaki "sync
+  status dizeleri bu commit'te taşındı" satırı yanlış (ilk commit'te
+  taşındılar); geçmişi yeniden yazmak engellendi, PR'da not edildi.

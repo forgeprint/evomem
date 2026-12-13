@@ -1,6 +1,7 @@
 import 'package:evomem_mobile/src/log/log.dart';
 import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/ui/back_to.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,11 +22,11 @@ class LogScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Log'),
+        title: Text(context.l10n.log),
         leading: BackTo(const NotesListRoute().location),
         actions: [
           IconButton(
-            tooltip: 'Copy all',
+            tooltip: context.l10n.copyAll,
             icon: const Icon(Icons.copy_all),
             onPressed: entries.isEmpty
                 ? null
@@ -34,12 +35,13 @@ class LogScreen extends ConsumerWidget {
                       ClipboardData(text: entries.join('\n')),
                     );
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(const SnackBar(content: Text('copied')));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(context.l10n.copied)),
+                    );
                   },
           ),
           IconButton(
-            tooltip: 'Clear',
+            tooltip: context.l10n.clear,
             icon: const Icon(Icons.delete_outline),
             onPressed: entries.isEmpty
                 ? null
@@ -48,14 +50,10 @@ class LogScreen extends ConsumerWidget {
         ],
       ),
       body: entries.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Nothing yet. What the app does — a recording starting, a '
-                  'sync failing — shows up here.',
-                  textAlign: TextAlign.center,
-                ),
+                padding: const EdgeInsets.all(24),
+                child: Text(context.l10n.logEmpty, textAlign: TextAlign.center),
               ),
             )
           : ListView.separated(

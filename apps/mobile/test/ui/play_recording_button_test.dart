@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:evomem_mobile/l10n/app_localizations.dart';
 import 'package:evomem_mobile/src/audio/recording_controller.dart';
 import 'package:evomem_mobile/src/audio/recording_store.dart';
 import 'package:evomem_mobile/src/clusters/cluster_providers.dart';
@@ -80,7 +81,11 @@ Future<void> pump(
         recordingPlayerProvider.overrideWithValue(player),
         recordingStoreProvider.overrideWithValue(store),
       ],
-      child: MaterialApp(home: Scaffold(body: PlayRecordingButton(note))),
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: PlayRecordingButton(note)),
+      ),
     ),
   );
 }
@@ -115,7 +120,11 @@ Future<void> pumpWithServer(
           (ref) async => (url: 'http://server.test', token: 'tok'),
         ),
       ],
-      child: MaterialApp(home: Scaffold(body: PlayRecordingButton(note))),
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: PlayRecordingButton(note)),
+      ),
     ),
   );
   await tester.pump();

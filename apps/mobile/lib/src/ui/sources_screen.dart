@@ -6,6 +6,7 @@ import 'package:evomem_mobile/src/state/notes_notifier.dart';
 import 'package:evomem_mobile/src/ui/back_to.dart';
 import 'package:evomem_mobile/src/ui/clusters_screen.dart'
     show explainClusterProblem;
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:evomem_mobile/src/ui/waiting_on_server.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,15 +36,17 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       final outcome = await service.pull();
       if (!mounted) return;
       _say(
-        '${outcome.pulled} note(s) from ${outcome.considered} source(s)'
-        '${outcome.failed > 0 ? ', ${outcome.failed} failed' : ''}',
+        context.l10n.pullOutcome(outcome.pulled, outcome.considered) +
+            (outcome.failed > 0
+                ? context.l10n.pullFailedPart(outcome.failed)
+                : ''),
       );
       ref.invalidate(sourceConnectionsProvider);
     } on ClusterFailure catch (failure) {
       if (!mounted) return;
       _say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     } finally {
@@ -62,19 +65,19 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       );
       if (!mounted) return;
       final dropped = outcome.invented > 0
-          ? ', ${outcome.invented} id(s) dropped'
+          ? context.l10n.idsDropped(outcome.invented)
           : '';
       _say(
         outcome.offered == 0
-            ? 'every note is already in a group'
-            : '${outcome.created} group(s) over '
-                  '${outcome.grouped} note(s)$dropped',
+            ? context.l10n.allGrouped
+            : context.l10n.organizeOutcome(outcome.created, outcome.grouped) +
+                  dropped,
       );
     } on ClusterFailure catch (failure) {
       if (!mounted) return;
       _say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     } finally {
@@ -87,13 +90,13 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       final service = await ref.read(sourceServiceProvider.future);
       await service.forget(connection.id);
       if (!mounted) return;
-      _say('forgot ${connection.sourceType}, and its token with it');
+      _say(context.l10n.forgotSource(connection.sourceType));
       ref.invalidate(sourceConnectionsProvider);
     } on ClusterFailure catch (failure) {
       if (!mounted) return;
       _say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     }
@@ -116,21 +119,21 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sources'),
+        title: Text(context.l10n.sources),
         leading: BackTo(const NotesListRoute().location),
         actions: [
           IconButton(
-            tooltip: 'Proposals',
+            tooltip: context.l10n.proposals,
             icon: const Icon(Icons.rule_outlined),
             onPressed: () => context.go(const ProposalsRoute().location),
           ),
           IconButton(
-            tooltip: 'Devices',
+            tooltip: context.l10n.devices,
             icon: const Icon(Icons.devices_outlined),
             onPressed: () => context.go(const DevicesRoute().location),
           ),
           IconButton(
-            tooltip: 'Reload',
+            tooltip: context.l10n.reload,
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(sourceConnectionsProvider),
           ),
@@ -149,7 +152,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               icon: _organizing
                   ? const _Spinner()
                   : const Icon(Icons.auto_awesome_motion),
-              label: Text(_organizing ? 'Grouping…' : 'Group notes'),
+              label: Text(
+                _organizing ? context.l10n.grouping : context.l10n.groupNotes,
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -157,21 +162,23 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
             heroTag: 'pull',
             onPressed: _pulling ? null : _pull,
             icon: _pulling ? const _Spinner() : const Icon(Icons.sync),
-            label: Text(_pulling ? 'Pulling…' : 'Sync now'),
+            label: Text(
+              _pulling ? context.l10n.pulling : context.l10n.syncNowSources,
+            ),
           ),
         ],
       ),
       body: connections.when(
-        loading: () => const WaitingOnServer(),
+        loading: WaitingOnServer.new,
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
               error is ClusterFailure
                   ? (error.detail.isEmpty
-                        ? explainClusterProblem(error.problem)
+                        ? explainClusterProblem(context, error.problem)
                         : error.detail)
-                  : 'Could not load the sources.',
+                  : context.l10n.sourcesLoadFailed,
               textAlign: TextAlign.center,
             ),
           ),
@@ -180,11 +187,10 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
           padding: const EdgeInsets.only(bottom: 88),
           children: [
             if (list.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
+              Padding(
+                padding: const EdgeInsets.all(24),
                 child: Text(
-                  'No sources connected. A source somebody else owns — Jira '
-                  'today — is pulled by this server calling their API.',
+                  context.l10n.noSources,
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -220,19 +226,20 @@ class _ConnectionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final lines = <String>[
       connection.baseUrl,
-      if (connection.account.isNotEmpty) 'as ${connection.account}',
+      if (connection.account.isNotEmpty)
+        context.l10n.asAccount(connection.account),
       // A model row is in the same keyring but is not a source: it is never
       // pulled from, and "asks for" would read as a search (ADR-0027).
       if (connection.isModel)
-        'groups notes with: ${connection.modelName}'
+        context.l10n.groupsWith(connection.modelName)
       else if (connection.query.isNotEmpty)
-        'asks for: ${connection.query}',
+        context.l10n.asksFor(connection.query),
       if (connection.lastPulledAt != null)
-        'last pulled ${connection.lastPulledAt}',
+        context.l10n.lastPulled('${connection.lastPulledAt}'),
       // The failure is shown, not buried: a stale source is otherwise a
       // mystery.
       if (connection.lastError.isNotEmpty)
-        'last failure: ${connection.lastError}',
+        context.l10n.lastFailure(connection.lastError),
     ];
 
     return ListTile(
@@ -245,8 +252,8 @@ class _ConnectionRow extends StatelessWidget {
       isThreeLine: true,
       trailing: IconButton(
         tooltip: connection.isModel
-            ? 'Forget this model key'
-            : 'Forget this source',
+            ? context.l10n.forgetModelKey
+            : context.l10n.forgetSource,
         icon: const Icon(Icons.delete_outline),
         onPressed: onForget,
       ),
@@ -309,13 +316,13 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
       // Cleared as soon as it has been sent: a token sitting in a field is a
       // token sitting on a screen.
       _secret.clear();
-      widget.say('connected');
+      widget.say(context.l10n.connected);
       widget.onConnected();
     } on ClusterFailure catch (failure) {
       if (!mounted) return;
       widget.say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     } finally {
@@ -331,7 +338,7 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Connect a source',
+            context.l10n.connectSource,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
@@ -348,11 +355,9 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
           TextField(
             controller: _url,
             decoration: InputDecoration(
-              labelText: 'Site address',
+              labelText: context.l10n.siteAddress,
               hintText: _isGitHub ? _githubApi : 'https://you.atlassian.net',
-              helperText: _isGitHub
-                  ? 'Leave empty for github.com; an Enterprise host otherwise'
-                  : null,
+              helperText: _isGitHub ? context.l10n.githubHostHelp : null,
               border: const OutlineInputBorder(),
             ),
           ),
@@ -360,10 +365,10 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
             const SizedBox(height: 12),
             TextField(
               controller: _account,
-              decoration: const InputDecoration(
-                labelText: 'Account email',
-                helperText: 'Jira takes the email, not the username',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.accountEmail,
+                helperText: context.l10n.jiraEmailHelp,
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -372,9 +377,10 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
             controller: _secret,
             obscureText: true,
             decoration: InputDecoration(
-              labelText: _isGitHub ? 'Access token' : 'API token',
-              helperText:
-                  'Sent once and sealed on the server; never shown again',
+              labelText: _isGitHub
+                  ? context.l10n.accessToken
+                  : context.l10n.apiToken,
+              helperText: context.l10n.sealedOnce,
               border: const OutlineInputBorder(),
             ),
           ),
@@ -382,7 +388,7 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
           TextField(
             controller: _query,
             decoration: InputDecoration(
-              labelText: _isGitHub ? 'Repository' : 'JQL',
+              labelText: _isGitHub ? context.l10n.repository : 'JQL',
               hintText: _isGitHub
                   ? 'owner/repo'
                   : 'project = EVO ORDER BY updated DESC',
@@ -392,15 +398,15 @@ class _ConnectFormState extends ConsumerState<_ConnectForm> {
           const SizedBox(height: 12),
           TextField(
             controller: _project,
-            decoration: const InputDecoration(
-              labelText: 'File notes under project',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.fileUnderProject,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _connect,
-            child: Text(_busy ? 'Connecting…' : 'Connect'),
+            child: Text(_busy ? context.l10n.connecting : context.l10n.connect),
           ),
         ],
       ),
@@ -480,13 +486,13 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
       );
       if (!mounted) return;
       _secret.clear();
-      widget.say('model connected');
+      widget.say(context.l10n.modelConnected);
       widget.onConnected();
     } on ClusterFailure catch (failure) {
       if (!mounted) return;
       widget.say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     } finally {
@@ -502,7 +508,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Connect a model',
+            context.l10n.connectModel,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
@@ -510,9 +516,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           // nobody opens: this is the moment a person decides that their
           // notes may leave the machine (ADR-0027).
           Text(
-            'With a model connected, pressing "Group notes" sends the text '
-            'of the notes being grouped to this address. An agent connected '
-            'over MCP can group notes without any of this.',
+            context.l10n.modelWarning,
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -528,7 +532,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           TextField(
             controller: _url,
             decoration: InputDecoration(
-              labelText: 'Server address',
+              labelText: context.l10n.serverAddress,
               helperText: _provider.addressHint,
               border: const OutlineInputBorder(),
             ),
@@ -536,34 +540,35 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           const SizedBox(height: 12),
           TextField(
             controller: _model,
-            decoration: const InputDecoration(
-              labelText: 'Model',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.model,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _secret,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'API key',
-              helperText:
-                  'Sent once and sealed on the server; never shown again',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.apiKey,
+              helperText: context.l10n.sealedOnce,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _project,
-            decoration: const InputDecoration(
-              labelText: 'Group notes in project',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.groupInProject,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _connect,
-            child: Text(_busy ? 'Connecting…' : 'Connect model'),
+            child: Text(
+              _busy ? context.l10n.connecting : context.l10n.connectModelButton,
+            ),
           ),
         ],
       ),

@@ -1,7 +1,20 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The release key, when there is one (ADR-0050). android/key.properties names
+// the keystore and its passwords; both stay off git (android/.gitignore). The
+// shape is Flutter's own, from docs.flutter.dev/deployment/android, read
+// 2026-12-12: storePassword, keyPassword, keyAlias, storeFile.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -39,13 +52,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+            storePassword = keystoreProperties.getProperty("storePassword")
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with the debug keys, so `flutter run --release` works.
-            // A release that goes anywhere needs its own signing config and
-            // a keystore that is not in this repository; there is no release
-            // channel for the phone app yet, so there is nothing to sign.
-            signingConfig = signingConfigs.getByName("debug")
+            // The user's own key when key.properties exists. Without one, the
+            // debug key, so a clone with no key and CI still build a release
+            // and `flutter run --release` works. A debug-signed APK installs,
+            // but an update signed with the real key will not install over it:
+            // Android refuses a different signer (ADR-0050).
+            signingConfig =
+                if (keystorePropertiesFile.exists()) signingConfigs.getByName("release")
+                else signingConfigs.getByName("debug")
         }
     }
 }

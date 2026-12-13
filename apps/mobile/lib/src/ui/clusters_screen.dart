@@ -3,6 +3,7 @@ import 'package:evomem_mobile/src/clusters/cluster_providers.dart';
 import 'package:evomem_mobile/src/clusters/cluster_service.dart';
 import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/ui/back_to.dart';
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:evomem_mobile/src/ui/waiting_on_server.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -14,27 +15,19 @@ import 'package:go_router/go_router.dart';
 /// A cluster lives on the server and nowhere else (ADR-0024), so an empty
 /// screen has several meanings and they need different answers: nothing is
 /// configured, nothing could be reached, or nothing has been grouped yet.
-String explainClusterProblem(ClusterProblem problem) => switch (problem) {
-  ClusterProblem.notConfigured => _notConfigured,
-  ClusterProblem.unreachable =>
-    'The server could not be reached. Groupings are not stored on this '
-        'device, so there is nothing to show while it is away.',
-  ClusterProblem.unreadable =>
-    'The server answered something this version cannot read.',
-};
+String explainClusterProblem(BuildContext context, ClusterProblem problem) =>
+    switch (problem) {
+      ClusterProblem.notConfigured =>
+        context.l10n.groupsNotConfigured +
+            (kIsWeb ? context.l10n.sameAppOtherAddress : ''),
+      ClusterProblem.unreachable => context.l10n.serverUnreachable,
+      ClusterProblem.unreadable => context.l10n.serverUnreadable,
+    };
 
 /// In a browser the settings belong to the address they were saved under:
 /// localhost and 127.0.0.1 are different origins with separate storage, so
 /// the same app at the other one looks as though it was never configured.
 /// That is a confusing enough half-hour to be worth a sentence.
-const _sameAppOtherAddress =
-    '\n\nIf you have set them already, check the address bar: settings saved '
-    'at localhost are not visible at 127.0.0.1, or the other way round.';
-
-const _notConfigured =
-    'Set the server address and token in Settings. Groupings are made on '
-    'the server, so this screen needs one.'
-    '${kIsWeb ? _sameAppOtherAddress : ''}';
 
 /// The groupings the server made over this project's notes.
 class ClustersScreen extends ConsumerWidget {
@@ -47,33 +40,29 @@ class ClustersScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Groups'),
+        title: Text(context.l10n.groups),
         leading: BackTo(const NotesListRoute().location),
         actions: [
           IconButton(
-            tooltip: 'Reload',
+            tooltip: context.l10n.reload,
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(clustersProvider),
           ),
         ],
       ),
       body: clusters.when(
-        loading: () => const WaitingOnServer(),
+        loading: WaitingOnServer.new,
         error: (error, _) => _Explanation(
           message: error is ClusterFailure
-              ? explainClusterProblem(error.problem)
-              : 'Could not load the groupings.',
+              ? explainClusterProblem(context, error.problem)
+              : context.l10n.groupsLoadFailed,
           detail: error is ClusterFailure ? error.detail : '',
           onRetry: () => ref.invalidate(clustersProvider),
         ),
         data: (fetched) {
           final list = fetched.value;
           if (list.isEmpty) {
-            return const _Explanation(
-              message:
-                  'Nothing has been grouped yet. An agent connected over '
-                  'MCP makes the groups; this screen shows what it did.',
-            );
+            return _Explanation(message: context.l10n.groupsEmpty);
           }
           return Column(
             children: [
@@ -112,10 +101,7 @@ class OfflineCopy extends StatelessWidget {
     final when =
         '${at.day}.${at.month}.${at.year} ${two(at.hour)}:${two(at.minute)}';
     return MaterialBanner(
-      content: Text(
-        'Offline: the server could not be reached. This is how it was at '
-        '$when, and nothing can be changed until it answers again.',
-      ),
+      content: Text(context.l10n.offlineCopy(when)),
       leading: const Icon(Icons.cloud_off),
       actions: const [SizedBox.shrink()],
     );
@@ -169,7 +155,7 @@ class _Explanation extends StatelessWidget {
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: onRetry,
-                child: const Text('Try again'),
+                child: Text(context.l10n.tryAgain),
               ),
             ],
           ],

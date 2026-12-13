@@ -5,6 +5,7 @@ import 'package:evomem_mobile/src/routing/routes.dart';
 import 'package:evomem_mobile/src/ui/back_to.dart';
 import 'package:evomem_mobile/src/ui/clusters_screen.dart'
     show explainClusterProblem;
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:evomem_mobile/src/ui/waiting_on_server.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,12 +41,12 @@ class _ProposalsScreenState extends ConsumerState<ProposalsScreen> {
         await service.reject(proposal.id);
       }
       if (!mounted) return;
-      _say(accept ? 'Kept as a note' : 'Turned down');
+      _say(accept ? context.l10n.keptAsNote : context.l10n.turnedDown);
     } on ClusterFailure catch (failure) {
       if (!mounted) return;
       _say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     } finally {
@@ -64,30 +65,27 @@ class _ProposalsScreenState extends ConsumerState<ProposalsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Proposals'),
+        title: Text(context.l10n.proposals),
         leading: BackTo(const SourcesRoute().location),
         actions: [
           IconButton(
-            tooltip: 'Reload',
+            tooltip: context.l10n.reload,
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(pendingProposalsProvider),
           ),
         ],
       ),
       body: queue.when(
-        loading: () => const WaitingOnServer(),
+        loading: WaitingOnServer.new,
         error: (error, _) => _Message(
           error is ClusterFailure
               ? (error.detail.isEmpty
-                    ? explainClusterProblem(error.problem)
+                    ? explainClusterProblem(context, error.problem)
                     : error.detail)
-              : 'Could not load the proposals.',
+              : context.l10n.proposalsLoadFailed,
         ),
         data: (list) => list.isEmpty
-            ? const _Message(
-                'Nothing is waiting. When an agent proposes a note, it '
-                'shows here until you accept or reject it.',
-              )
+            ? _Message(context.l10n.proposalsEmpty)
             : ListView.builder(
                 padding: const EdgeInsets.all(8),
                 itemCount: list.length,
@@ -156,7 +154,7 @@ class _ProposalCard extends StatelessWidget {
             SelectableText(proposal.content),
             if (proposal.reason.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text('Why: ${proposal.reason}', style: muted),
+              Text(context.l10n.proposalWhy(proposal.reason), style: muted),
             ],
             if (from.isNotEmpty) ...[
               const SizedBox(height: 4),
@@ -176,8 +174,7 @@ class _ProposalCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'The agent says this came from outside the project: '
-                      'a web page, a file, another tool.',
+                      context.l10n.proposalFromOutside,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.error,
                       ),
@@ -194,9 +191,12 @@ class _ProposalCard extends StatelessWidget {
               children: [
                 OutlinedButton(
                   onPressed: onReject,
-                  child: const Text('Reject'),
+                  child: Text(context.l10n.reject),
                 ),
-                FilledButton(onPressed: onAccept, child: const Text('Accept')),
+                FilledButton(
+                  onPressed: onAccept,
+                  child: Text(context.l10n.accept),
+                ),
               ],
             ),
           ],

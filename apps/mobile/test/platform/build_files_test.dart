@@ -29,6 +29,28 @@ void main() {
   // and none of them fails a Dart build — they fail a Gradle build on a
   // machine with an Android SDK, or they ship two identities for one app.
   group('the Android build files', () {
+    // A release is signed with the user's own key when android/key.properties
+    // names one, and with the debug key when it does not, so a clone with no
+    // key still builds (ADR-0050). The file and the keystore stay out of git.
+    test('sign a release with the key key.properties names', () {
+      final gradle = _read('android/app/build.gradle.kts');
+      expect(gradle, contains('rootProject.file("key.properties")'));
+      expect(gradle, contains('create("release")'));
+      expect(
+        gradle,
+        contains(
+          'if (keystorePropertiesFile.exists()) '
+          'signingConfigs.getByName("release")',
+        ),
+      );
+      expect(gradle, contains('else signingConfigs.getByName("debug")'));
+
+      final ignored = _read('android/.gitignore');
+      for (final secret in ['key.properties', '**/*.jks', '**/*.keystore']) {
+        expect(ignored, contains(secret));
+      }
+    });
+
     test('name the same identity the iOS build does', () {
       final gradle = _read('android/app/build.gradle.kts');
 

@@ -5,6 +5,7 @@ import 'package:evomem_mobile/src/rules/note.dart';
 import 'package:evomem_mobile/src/ui/back_to.dart';
 import 'package:evomem_mobile/src/ui/clusters_screen.dart'
     show OfflineCopy, explainClusterProblem;
+import 'package:evomem_mobile/src/ui/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -74,7 +75,7 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
     } on ClusterFailure catch (failure) {
       _say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     } finally {
@@ -91,26 +92,26 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Rename this group'),
+        title: Text(context.l10n.renameGroup),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.name,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: summary,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Summary',
-                helperText: 'What this group is about. May be empty.',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.summary,
+                helperText: context.l10n.summaryHelp,
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -118,11 +119,11 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Save'),
+            child: Text(context.l10n.saveNote),
           ),
         ],
       ),
@@ -144,26 +145,24 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
     await _change(
       (service) => service.edit(widget.clusterId, remove: [note.id]),
     );
-    _say('taken out of the group; the note is still there');
+    if (!mounted) return;
+    _say(context.l10n.takenOut);
   }
 
   Future<void> _delete() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this group?'),
-        content: const Text(
-          'The grouping goes and the notes stay. An agent can make it '
-          'again, or you can.',
-        ),
+        title: Text(context.l10n.deleteGroupQ),
+        content: Text(context.l10n.deleteGroupBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete the group'),
+            child: Text(context.l10n.deleteTheGroup),
           ),
         ],
       ),
@@ -178,9 +177,10 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
       ref.invalidate(clustersProvider);
       context.go(const ClustersRoute().location);
     } on ClusterFailure catch (failure) {
+      if (!mounted) return;
       _say(
         failure.detail.isEmpty
-            ? explainClusterProblem(failure.problem)
+            ? explainClusterProblem(context, failure.problem)
             : failure.detail,
       );
     } finally {
@@ -192,21 +192,21 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Group'),
+        title: Text(context.l10n.group),
         leading: BackTo(const ClustersRoute().location),
         actions: [
           IconButton(
-            tooltip: 'Rename',
+            tooltip: context.l10n.rename,
             icon: const Icon(Icons.edit_outlined),
             onPressed: _canChange ? _rename : null,
           ),
           IconButton(
-            tooltip: 'Delete this group',
+            tooltip: context.l10n.deleteThisGroup,
             icon: const Icon(Icons.delete_outline),
             onPressed: _canChange ? _delete : null,
           ),
           IconButton(
-            tooltip: 'Reload',
+            tooltip: context.l10n.reload,
             icon: const Icon(Icons.refresh),
             onPressed: () => setState(() => _detail = _load()),
           ),
@@ -225,8 +225,8 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   error is ClusterFailure
-                      ? explainClusterProblem(error.problem)
-                      : 'Could not load this group.',
+                      ? explainClusterProblem(context, error.problem)
+                      : context.l10n.groupLoadFailed,
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -253,7 +253,7 @@ class _ClusterDetailScreenState extends ConsumerState<ClusterDetailScreen> {
                     ],
                     const SizedBox(height: 8),
                     Text(
-                      '${detail.notes.length} note(s)',
+                      context.l10n.noteCount(detail.notes.length),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -285,9 +285,9 @@ class _GroupedNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final marks = <String>[
-      if (note.metadata['tainted'] == true) 'from outside',
-      if (note.metadata['transcribed'] == true) 'machine transcription',
-      if (note.metadata['endorsed_at'] != null) 'endorsed',
+      if (note.metadata['tainted'] == true) context.l10n.markFromOutside,
+      if (note.metadata['transcribed'] == true) context.l10n.markTranscribed,
+      if (note.metadata['endorsed_at'] != null) context.l10n.markEndorsed,
     ];
 
     return ListTile(
@@ -297,7 +297,7 @@ class _GroupedNote extends StatelessWidget {
       ),
       isThreeLine: marks.isNotEmpty,
       trailing: IconButton(
-        tooltip: 'Take out of this group',
+        tooltip: context.l10n.takeOutOfGroup,
         icon: const Icon(Icons.playlist_remove),
         onPressed: onRemove,
       ),
