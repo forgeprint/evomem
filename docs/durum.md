@@ -113,9 +113,12 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
    `get_note` ile okumayı dene (yalnızca 1b'nin önceliğini belirler).
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
-7. Sonraki sürüm: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`,
-   sonra taslağı oku ve yayınla (ADR-0017). İlk `v*` etiketi `image.yml`'ı
-   ilk kez koşturur (hiç koşmadı); sonra GHCR'de `evomem` paketini public yap.
+7. **v0.2.0 hazır** (bu PR birleşince): `git tag -a v0.2.0 -m "v0.2.0" &&
+   git push origin v0.2.0`. İki iş akışı koşar: `release.yml` taslak sürümü,
+   `image.yml` imajı (ilk kez; hiç koşmadı). Taslağın otomatik notlarını
+   `docs/releases/v0.2.0.md` ile değiştir, oku, yayınla (ADR-0017). Sonra
+   GHCR'de `evomem` paketini public yap ve `gh attestation verify
+   oci://ghcr.io/forgeprint/evomem:v0.2.0 --repo forgeprint/evomem` ile bak.
 8. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
    `key.properties` yaz, kur; uçak modunda Gruplar ekranı (ADR-0049); Türkçe
    metinleri ekranda oku.
