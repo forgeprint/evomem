@@ -4915,3 +4915,18 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
   `pin-and-watch`, `transcription-honesty`; uçları PR başlarıyla aynı).
   GitHub'da yalnız `main`, `notes-after-phase-11` (#39) ve dependabot dalları
   kaldı.
+
+## 2026-12-13 — v0.2.0 hazırlığı
+
+- `scripts/release.sh v0.2.0` yerelde geçti (`ci.sh` dahil); beş ikili ve
+  `SHA256SUMS` üretildi, `dist/` git dışında.
+- **Yükseltme denendi:** v0.1.1 sürüm ikilisiyle (GitHub'dan indirildi) yeni
+  bir depo yazıldı, iki not eklendi; v0.2.0 onu şema 3 → 8 açtı, notlar
+  listelendi, `veritabani` `veritabanı`'yı buldu. v0.1.1 yükseltilmiş dosyayı
+  "written by a newer Evomem" diye reddetti — geri dönüş yedekle. Deneme
+  scratchpad'de, `EVOMEM_DB` ile; gerçek depoya dokunulmadı.
+- Sürüm notları `docs/releases/v0.2.0.md` (İngilizce, v0.1.1'in biçiminde).
+  Yeni bir klasör: v0.1.1'in notları depoda yok, yalnız GitHub'da.
+- Mobil `pubspec.yaml` sürümü (0.1.0+1) değiştirilmedi: uygulama sürüm
+  çıktılarında değil.
+- Açık: etiket ve yayın **[SEN]**; `image.yml`'ın ilk koşusu.
