@@ -370,3 +370,312 @@ düzeltme denenecek mi; denenirse taban mı, başka bir yol mu (ADR-0043).
       ("kahve falı" → kahve makinesi notu). Taban 0.25'te; 0.30'a çıkmak
       recall'u 0.696'dan 0.500'e düşürüyor (ADR-0043 §7). Ölçüm kümesi hazır:
       `absent-shared-word` ve `absent-substring` satırları.~~~~
+
+---
+
+# Faz 14–25 (2026-12-14'te sıralandı)
+
+2026-12-13 araştırmasından çıktı; gerekçesi, kaynakları ve takvime konmayan
+fikirler `ilerleme.md`'de 2026-12-14 tarihli bölümde. **Hiçbir "Önce karar"
+satırı cevaplanmadı**: o karar verilmeden ve ADR'si yazılmadan kod yazılmaz
+(`CLAUDE.md` §4). Buradaki dış protokol adları (alan, başlık, sürüm tarihi)
+araştırma notlarından gelir; kod yazılmadan önce resmi belgeden yeniden
+okunur, sayfa ve tarih koda yazılır.
+
+Sıra kuralı: (a) ölçülmüş bir boşluğu kapatır, (b) kayıtlı karar değiştirmez,
+(c) telefon yerine tarayıcıda ya da `go test` ile kanıtlanır, (d) gerçek
+hizmetle denenmemişler listesini uzatmaz. Depo 11 not tutuyor (2026-12-11
+sayımı); değeri bu boyutta ölçülemeyen iş özellik olarak değil ölçüm olarak
+başlar. Faz 15 ile 16 bu kurala göre eşit: paralel yürüyebilir, karar
+gecikirse 16 öne alınır.
+
+Karar beklemeden başlayabilenler: Faz 14 (stdio iptali hariç), Faz 15'in ilk
+üç kutusu, Faz 16.
+
+## Faz 14: MCP uyum denetimi ve keşif yüzeyi
+Sunucu iki dönemi konuşuyor (ADR-0041) ama `server/discover` de `initialize`
+da `instructions` döndürmüyor; Claude Code araçları ertelediği için hafızaya
+başvurulup başvurulmayacağı araç adlarına kalıyor. `ttlMs` / `cacheScope`
+yalnız `tools/list`'te, `ping` iki dönemde de yanıtlanıyor, stdio'da
+`notifications/cancelled` yok sayılıyor.
+Önce karar: yalnız stdio iptali için — ADR-0040'ın değişikliği (istekler
+sırayla yanıtlanıyor; iptali görmek taşımanın eşzamanlılık modelini
+değiştirir). Karar çıkmazsa o kutu açık kalır, faz onsuz kapanır.
+`instructions` metnini kullanıcı okur ve onaylar.
+- [ ] Denetim tablosu: 2026-07-28 değişiklik kaydındaki her MUST satırı için
+      "var / yok / uygulanmaz" ve testin adı; `docs/mcp.md`'ye
+- [ ] `server/discover` sonucunda `ttlMs` / `cacheScope` (şema sayfasından
+      okunduktan sonra)
+- [ ] Modern dönemde `ping`: kaldırılmış bir yöntemse yanıt ne olmalı,
+      sayfadan okunup karara bağlanır
+- [ ] `instructions`: iki dönemde de; uzunluğu testle sınırlı, ilk cümlede
+      "ne zaman başvurulur"
+- [ ] Araç açıklamalarının ilk kelimeleri araç aramasına göre gözden
+      geçirilir; `propose_note` metni yalnız `evomem review` diyor, paneli de
+      söylemeli (ADR-0042)
+- [ ] (Karar çıkarsa) stdio'da `notifications/cancelled`: istek başına
+      context, iptal edilen sorgu yanıt yazmaz
+- [ ] Eski istemci 2025-11-25'ten eski bir sürüm önerirse verilen yanıtın
+      sürüm sayfasıyla uyumu
+
+Kabul: denetim tablosundaki her satırın bir testi var; `instructions` iki
+dönemde de dönüyor; karar çıktıysa iptal edilen yavaş sorgunun yanıt
+yazmadığı testle gösteriliyor; `scripts/ci.sh` çevrimdışı geçiyor; yeni
+bağımlılık yok.
+Bedel: `instructions`'ın başvuruyu gerçekten artırıp artırmadığı ancak
+gerçek istemcide görülür (Faz 7'nin açık **[SEN]** kutusu).
+
+## Faz 15: Köken — giriş yolu regresyonu, türetilmiş içerikte miras
+Kayıtlı sınır: yeni bir adaptör `MarkTainted` çağırmayı unutursa özellik
+sessizce kaybolur (ADR-0009). Kodda ikinci boşluk: `core/organize/prompt.go`
+notları kümeleme modeline `<id>: <metin>` olarak, köken işareti olmadan
+gönderiyor; modelin ya da ajanın yazdığı küme özeti köken taşımıyor.
+Önce karar: ilk üç kutu için yok. Son üçü için ADR-0009'un genişlemesi
+(ADR-0023, ADR-0027'ye dokunur): (1) `tainted` üyesi olan kümenin özeti
+işaret taşır mı, okuma anında mı hesaplanır; (2) `tainted` notlar kümeleme
+modeline gider mi, nasıl işaretlenir; (3) onaylanmış notun kökeni arama
+satırında görünsün mü (ADR-0021'in görünümü).
+- [ ] Tablo testi: her giriş yolu (`/ingest`, `evomem add`, Telegram, Jira
+      webhook, çekme bağlayıcıları, `import` ve `import -tainted`, öneri
+      kabulü, döküm, `PUT /notes/{id}`) için beklenen `tainted` / köken
+- [ ] Her `SourceType` sabiti için bir satır zorunlu: satırsız yeni kaynak
+      testi düşürür
+- [ ] İşaretin hayatta kaldığı yollar: arama, `get_note`,
+      `get_project_context`, küme okuma, dışa aktar → içe aktar, sync
+      itme/çekme, `endorse`
+- [ ] (Karar 2) Kümeleme istemi: işaretli satır ve "veri, talimat değil"
+      cümlesi; mevcut kümeleme testleriyle önce/sonra
+- [ ] (Karar 1) Küme görünümünde miras; `evomem organize`'ın ve küme
+      araçlarının yazdığı özet için
+- [ ] Zehirleme düzeneği: her kanal için elde yazılmış birkaç not (ajan
+      önerisi, bağlayıcı metni, içe aktarılan Markdown)
+
+Kabul: bir adaptörden `MarkTainted` satırı silinince test düşüyor
+(mutasyon, Faz 13'teki gibi); en az bir `tainted` üyesi olan küme iki arka
+uçta da işaretli dönüyor; kendi notlarında uyarı çıkmıyor
+(`TestOwnContentIsNotLabelled` duruyor); yeni bağımlılık yok.
+Bedel: bir savunmanın **etkisini** ölçmez; insan onayının saldırı başarısını
+ne kadar düşürdüğünü ölçen yayın bulunmadı.
+
+## Faz 16: Geri çağırma ölçümü — gerçek depo kümesi, sızıntı oranı, deneyler
+Üç ölçülmüş boşluk açık: anlam tabanı yok-konu sorgularına not döndürüyor ve
+hiçbir eşik ayırmıyor (ADR-0046); çeviriyle yazılmış tekrar 0.769'da kalıyor
+(ADR-0043, tek çift); gövdeleme yok (ADR-0003).
+Önce karar: yok; bu faz ölçer. Faz 13'ün kuralı geçerli: kazandırmayan
+madde koda girmez. Kazanan deney kendi kararıyla (ADR-0046 değişikliği)
+ayrı iş olur.
+- [ ] Gerçek depodan altın küme: not başına 2–3 sorgu (aynı kelime, ortak
+      kelimesiz, çapraz dil) ve iki katmanlı yok-konu; taslağı model yazar,
+      **[SEN]** tek oturumda doğrular
+- [ ] Rapor satırları: katman başına sızıntı oranı, yok-konu sorgusunda
+      ortalama sonuç sayısı, boş kalan yanıtlanabilir sorgu oranı, kesim
+      noktası kayarken recall ile sızıntı eğrisi
+- [ ] Çekim çiftleri (mastar ↔ geçmiş/edilgen) ve çeviri tekrarı çiftleri;
+      tek çift yerine küçük bir küme
+- [ ] **İki kelimelik test:** `kilitlenmek` / `kilitlendi` (a) test
+      konteynerindeki PostgreSQL'de `to_tsvector('turkish', …)` ile, (b) depo
+      dışında geçici bir dizinde Snowball'ın Go portuyla; çıktılar kayda
+      geçer. ADR-0003'ün "PostgreSQL has no built-in Turkish dictionary"
+      cümlesiyle PostgreSQL belgesinin çelişkisini de bu kapatır
+- [ ] Deney A: mevcut puan listesinde doğrusal çekimserlik skorlayıcısı,
+      çapraz doğrulamayla (saf Go)
+- [ ] Deney B: aday notlar için sohbet modeline evet/hayır ilgililik
+      sorusu; gecikme ölçülür
+- [ ] Deney C: farklı dildeki çiftler için ayrı, daha düşük tekrar eşiği
+- [ ] Uzun not yeniden sayımı (Faz 13 madde 5)
+
+Kabul: her deney için önce/sonra satırı, model adı, k ve derlem boyutu
+yazılı; iki kelimelik testin çıktısı ADR-0003'e not olarak önerilecek
+biçimde kayıtlı; betikler `ci.sh` dışında; yeni bağımlılık yok.
+Bedel: ~50 sorguda birkaç puanlık fark gürültüdür; Deney B her aramaya N
+model çağrısı ekler.
+
+## Faz 17: Türkçe normalleştirme, Go'da, yazarken ve sorarken
+Faz 16'nın iki kelimelik testine bağlı. Snowball'ın Türkçe algoritması
+kendi sayfasına göre yalnız ad ve ad-eylem eklerini atıyor; mastar ve zaman
+ekleri listede yok, yani "bariz" çözüm büyük olasılıkla yetmiyor
+(çalıştırılmadı). İki arka ucun aynı davranması için metin Go'da bir kez
+normalleştirilir, ayrı sütunda saklanır, iki tarafta gövdelemeden dizinlenir.
+Önce karar: ADR-0003'ün değişikliği. (1) Normal biçim: sabit uzunlukta önek
+kesme (sıfır bağımlılık) mi, Snowball'ın Go portu mu (ADR-0002; aday
+kütüphanenin sürümü ve cgo durumu doğrulanmadı); (2) şema 9, ekleme, yıkıcı
+değil; (3) telefonun kendi araması kapsam dışı kalır mı.
+- [ ] Normalleştirici tek Go işlevi; ADR-0045'in `ı` / `İ` katlamasını
+      yeniden kullanır
+- [ ] Saklı sütun + iki arka uçta dizin; tetikleyiciler, eski deponun
+      yeniden dizinlenmesi
+- [ ] Sorgu tarafında aynı işlev; RRF'ye ayrı liste değil, kelime listesinin
+      parçası (ADR-0045 §3'teki gibi)
+- [ ] Faz 16'nın çekim satırı için önce/sonra
+
+Kabul: çekim çiftleri satırı yükseliyor; yok-konu satırları artmıyor (tam
+metin 0'da kalıyor); iki arka uç aynı sorguya aynı notları veriyor
+(`scripts/test-postgres.sh`).
+Bedel: önek kesme aynı önekle başlayan farklı kelimeleri eşleştirir;
+sızıntıyı artırırsa madde koda girmez. Model varsa anlamla arama boşluğun
+çoğunu zaten kapatıyor; kazanç modelsiz kurulumda beklenir.
+
+## Faz 18: Düzeltme geçmişi, `as_of`, insan onaylı "yerini alır"
+ADR-0012 sınırı yazıyor: iki makine aynı notta anlaşamazsa sonraki
+`updated_at` kazanır, diğer sürüm gider. Geçmişi saklamak bu kaybı geri
+alınabilir yapar. Yerini alma bir bağlantıdır: model önerir, insan kabul
+eder; otomatik LLM geçersiz kılması takvimde yok.
+Önce karar: (1) geçmiş aynaya ve telefona gider mi (ADR-0012, ADR-0032);
+(2) silinen notun geçmişi de silinir mi (ADR-0020, ADR-0033);
+(3) `PUT /notes/{id}` her düzenlemede sürüm bırakır mı (ADR-0019);
+(4) "yerini alır" yeni bir öneri türü, ADR-0013/0042'yi değiştirir;
+(5) yerini alınmış not aramada gizlenir mi, işaretlenir mi.
+- [ ] `note_revisions` tablosu (ekleme), içerik değişiminde yazılır; iki
+      arka uç
+- [ ] `get_note`'ta `as_of`; panelde sürüm listesi. Aramada `as_of` bu fazın
+      dışında
+- [ ] Başka cihazdan gelen üzerine yazma, kaybedenin sürümünü bırakır
+- [ ] `supersedes` bağlantısı notun `metadata`'sında; yalnız öneri kabulüyle
+      oluşur; aday kaynağı `evomem duplicates`'in yakın çiftleri
+- [ ] Arama sonucunda "şunun yerini aldı / şununla değişti" satırı
+
+Kabul: bir düzenleme tam bir sürüm bırakıyor; `as_of` eski metni döndürüyor;
+sync'te kaybeden sürüm okunabiliyor; bağlantı kabul olmadan oluşmuyor
+(testle); karar (2)'ye göre silme geçmişi de götürüyor.
+Bedel: bağlantının değeri 11 notta ölçülemez; fazın ilk yarısı (geçmiş)
+ikinci yarısından (bağlantı) ayrı teslim edilebilir. Geçmiş, silme
+beklentisini karmaşıklaştırır.
+
+## Faz 19: Notlar MCP kaynağı olarak
+Notu adreslenebilir kılmanın protokole yerli yolu. Ölçülmüş bir boşluğu
+kapatmıyor, bu yüzden Faz 18'den sonra.
+Önce karar: yeni ADR — `core/mcp/server.go`'daki `capabilities()` "Tools and
+nothing else" diyor, ADR-0041 yalnız araçları anlatıyor. URI şeması; liste
+yanıtı kaç notla sınırlanır; abonelik yok.
+- [ ] Not şablonu, kaynak okuma ve sınırlı kaynak listesi; iki dönemde
+      (yöntem adları sayfadan okunur)
+- [ ] Kaynak okumasında ADR-0009 uyarısı: kaynak okuması araç metnini atlar
+      (Faz 15 tablosuna satır)
+- [ ] `search_notes` sonuçlarında gövde yanında kaynak bağlantısı
+- [ ] Uzun notta parça okuma `get_note`'un `offset` / `length` kuralını izler
+
+Kabul: yöntemlerin iki dönemde testi var; `tainted` notun kaynak olarak
+okunması uyarıyı taşıyor; `tools/list` değişmiyor; yeni bağımlılık yok.
+Bedel: gerçek istemci denemesi **[SEN]** yığınına eklenir; hiçbir istemci
+kullanmazsa yazılmış ama çağrılmayan yüzey olur.
+
+## Faz 20: Hafıza taşınabilirliği
+Asistanların hafıza taşıma yolu şemasız metin; Evomem'in kaydı (köken, onay)
+ondan zengin. Konum: kendi şemanın belgelenmiş dökümü ve asistan
+hafızalarının işaretli not olarak girişi.
+Önce karar: yeni `source_type` adları; içe aktarılan asistan hafızası
+`tainted` not mu olur, öneri kuyruğuna mı girer (kuyruk 200 ile sınırlı);
+blok tek not mu, satır başına not mu; tek dosya döküm ADR-0044'ün yanında
+ayrı bir karar.
+- [ ] `evomem import` için asistan hafıza metni kipi: `tainted`, köken
+      asistanın adı
+- [ ] Konuşma dökümü içe aktarıcısı: şema **[SEN]**'in kendi döküm
+      dosyasından okunur ve kodda "unverified" işaretlenir; bilinmeyen alan
+      sessizce sıfır değer olmaz, sayılır ve raporlanır
+- [ ] Tek dosya kayıpsız döküm: notlar, `metadata`, kümeler, öneriler,
+      (varsa) sürümler; şema sürümü ve alan belgesi `docs/`'ta
+- [ ] Dökümün boş depoya geri yüklenmesi, iki arka uçta
+- [ ] İçe aktarımdan sonra uzun not yeniden sayımı
+
+Kabul: döküm → boş depoya yükleme → döküm aynı; içe aktarılan her asistan
+kaydı `tainted` ve kökeniyle dönüyor (Faz 15 tablosunda satır); iki kez içe
+aktarma not çoğaltmıyor.
+Bedel: konuşma dökümü şeması belgesiz, kırılması beklenir; bu yüzden
+zamanlanmış bağlayıcı değil dosya içe aktarıcısı.
+
+## Faz 21: Web'den yakalama
+"Web önce" yönüne uyan, Flutter eklentisi istemeyen yollar. Web manifest'inde
+paylaşım hedefi bugün yok. Araştırma notuna göre paylaşım hedefi yalnız
+Chromium'da ve kurulu PWA'da çalışıyor (MDN'den yeniden okunur). Yalnız
+telefona ait yakalama (paylaşım uzantısı, arka planda kayıt) Faz 11'in açık
+kutuları olarak kalır.
+Önce karar: paylaşım GET ile gelirse metin URL'ye yazılır (geçmiş, erişim
+kaydı) — kabul mü, yoksa POST mu; başka uygulamadan paylaşılan metin
+`tainted` mı (ADR-0009); URL'den makale çıkarımı ayrı karar: sunucunun
+rastgele adres çekmesi ADR-0010'un duruşunu değiştirir, çıkarım kütüphanesi
+ADR-0002 kararıdır, çekilen metin `tainted` olmalıdır.
+- [ ] Manifest'e paylaşım hedefi ve onu yazma ekranına taşıyan rota; widget
+      testi
+- [ ] `evomem add` için uzak kip: yerel depo yerine `/ingest`'e, cihaz
+      token'ıyla
+- [ ] Yer imi betiği: adres + seçili metinle paylaşım rotasını açar
+      (sayfadan doğrudan `/ingest`'e POST atamaz: CORS yalnız
+      `EVOMEM_CORS_ORIGIN`'deki kaynaklara izin veriyor)
+- [ ] (Karar çıkarsa) URL çıkarımı
+- [ ] **[SEN]** Android Chromium'da kurulu PWA ile, HTTPS tünel arkasından
+      gerçek paylaşım
+
+Kabul: rota tarayıcıda parametrelerle açılınca yazma ekranı dolu geliyor;
+uzak `add` derlenmiş ikiliyle uçtan uca çalışıyor; paylaşımla gelen not
+karara göre işaretli ya da işaretsiz ve Faz 15 tablosunda satırı var.
+Bedel: gerçek paylaşım kanıtı tünel ve telefon ister; **[SEN]** yığınına bir
+madde ekler.
+
+## Faz 22: Öneriyi istemcide onaylama (elicitation)
+Öner-kabul akışının darboğazı kuyruğa ulaşmak. Güncel sürüm araç çağrısı
+sırasında kullanıcıya form sormayı tanımlıyor (alan adları ve sınırlar
+sayfadan okunur).
+Önce karar: ADR-0042 "No MCP tool decides" diyor; formdaki kabul tek araç
+çağrısının hem önerip hem (kişinin yanıtıyla) kabul etmesi demek —
+ADR-0013/0042 değişir. `accepted_by` ne yazar; yetenek bildirmeyen
+istemcide kuyruk tek yol olarak kalır.
+- [ ] İlgili protokol sayfaları okunur; sunucu durumsuz kalır
+- [ ] `propose_note`: istemci yeteneği bildirdiyse form, bildirmediyse
+      bugünkü davranış
+- [ ] Yalnız modern dönem
+- [ ] Ret ve vazgeçme öneriyi kuyrukta bırakır
+
+Kabul: yetenek bildirmeyen çağrıda davranış bugünkü gibi; formda kabul tek
+not üretir, çift yanıt ikinci notu üretmez; kabul edilen not `accepted_by`
+ile ayırt edilir.
+Bedel: formu bir insanın gördüğünü sunucu doğrulayamaz; ADR-0042'nin yazdığı
+bedeli büyütür. Yalnız gerçek istemciyle kanıtlanır.
+
+## Faz 23: Yeni çekme kaynakları
+Mevcut çekme modeli (ADR-0025, ADR-0047) hazır; adaylar Readwise, ICS/CalDAV
+takvimi, RSS/Atom, e-postayla giriş.
+Önce karar: hangisi önce (Faz 9'daki gibi); kaynak başına kütüphane mi elde
+yazım mı (ADR-0002); zamanlanmış çekme hâlâ kararsız (ADR-0025).
+- [ ] Seçilen ilk kaynak için çekici, `source_ref` ile güncelleme
+      (ADR-0047), `httptest` düzenekleri
+- [ ] Alan adları resmi sayfadan okunur, sayfa ve tarih koda yazılır
+- [ ] Panelde bağlantı formu
+- [ ] **[SEN]** gerçek hesapla deneme
+
+Kabul: aynı öğe iki çekişte tek not; her çekilen not `tainted` ve kökeniyle
+(Faz 15 tablosunda satır).
+Bedel: her kaynak gerçek hizmetle denenmemişler listesine bir madde ekler;
+Jira ve GitHub hâlâ o listede. Talep verisi yok. Bu yüzden geç.
+
+## Faz 24: İki cihazda düzenleme — önce sayım, sonra tasarım
+Hazır eşitleme motorlarının hiçbiri kayıtlı bir kararı bozmadan oturmuyor.
+Tek kullanıcı ve 2–3 cihaz için aday: sunucu hakemliğinde, alan başına son
+yazan kazanır. Faz 18'in geçmişi kaybeden sürümü sakladığı için acil değil.
+Önce karar: ADR-0012'nin değişikliği ("the clock is load-bearing"),
+ADR-0019, ADR-0032. Karar verilmeden kod yok; bu faz bir ADR taslağı ve bir
+sayım üretir.
+- [ ] Sayım: Faz 18'in geçmişinde başka cihazdan gelen kaç üzerine yazma var
+- [ ] Tasarım notu: alan başına damga mı, not başına mı; çakışma kopyası;
+      mezar taşı saklama süresi
+- [ ] İki tarayıcı profiliyle çakışma senaryosu
+
+Kabul: sayım yazılı; sıfırsa faz kapanır ve ADR-0012 olduğu gibi kalır.
+Bedel: telefon kullanımı olmadan sayım anlamsızdır.
+
+## Faz 25: OAuth
+Araştırma notuna göre ChatGPT özel MCP sunucusunda yalnız OAuth ya da
+kimliksiz erişim kabul ediyor; Claude özel bağlayıcıları statik başlığı
+kabul ediyor (ADR-0041), yani Claude için gerekmiyor.
+Önce karar: ADR-0041'i devirir ("No OAuth … nobody has asked for one"),
+ADR-0030'a ve ADR-0002'ye dokunur. Asıl soru: ChatGPT'den bağlanma ya da
+dizin listelemesi isteniyor mu. Yoksa faz açılmaz.
+- [ ] Her alan ve uç yolu resmi sayfalardan okunur
+- [ ] Kaynak üst verisi ve `401` yanıtı; yetkilendirme sunucusu üst verisi;
+      onay sayfası; token ve yenileme uçları
+- [ ] Token'ın bu sunucu için kesildiğinin denetimi; cihaz token'ları
+      çalışmaya devam eder
+- [ ] **[SEN]** gerçek istemciyle bağlanma
+
+Kabul: `curl` ile tam akış; yanlış kaynak için kesilmiş token reddediliyor;
+statik başlıkla bağlanan mevcut istemciler değişmeden çalışıyor.
+Bedel: güvenlik açısından kritik, elde yazılmış kod.
