@@ -6,8 +6,8 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 
 Son güncelleme: 2026-12-14 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
-**Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR: dört
-dependabot güncellemesi (#42–#45) ve Faz 14–25 sıralaması (#46). **Faz 14–25 sıralandı** (2026-12-14);
+**Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
+(2026-12-14: #42–#47 birleşti). **Faz 14–25 sıralandı** (2026-12-14);
 hiçbiri başlamadı, hiçbir kararı verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
 Kalanların çoğu cihazda ya da gerçek hizmetle deneme **[SEN]**; kodda kalan
@@ -121,16 +121,20 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 2. **Tünel kur** (cloudflared ya da ngrok) → Telegram ve Jira webhook'ları
    `evomem serve`'e ulaşsın. `evomem serve` TLS sunmuyor, bilinçli (ADR-0010).
 3. **Gerçek bot / gerçek Jira ile dene.** Adımlar `docs/api.md`'de.
-4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
+4. **Flutter sabiti** (`ci.yml`'da 3.47.5): very_good_analysis 11.1.0
+   Dart ^3.14 istiyor; #44 bu yüzden main'i kırdı, #45'te 11.0.0'a geri
+   alındı. Dependabot yeniden açarsa, Flutter yükseltilmeden geçmez.
+   Yükseltmek ayrı iş, yerel SDK da yükselmeli.
+5. **Dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
-5a. **Faz 13 madde 1a:** gerçek istemcide 100.000 karakterlik notu
+6. **Faz 13 madde 1a:** gerçek istemcide 100.000 karakterlik notu
    `get_note` ile okumayı dene (yalnızca 1b'nin önceliğini belirler).
-6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
+7. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
-7. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
+8. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
    `key.properties` yaz, kur; uçak modunda Gruplar ekranı (ADR-0049); Türkçe
    metinleri ekranda oku.
-8. **GitHub bağlayıcısını gerçek token'la dene**; Apple Notes kısayolunu
+9. **GitHub bağlayıcısını gerçek token'la dene**; Apple Notes kısayolunu
    cihazda kur (`docs/api.md`).
 
 ## Sırada — kod

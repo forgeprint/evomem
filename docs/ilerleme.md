@@ -5067,6 +5067,17 @@ verify oci://ghcr.io/forgeprint/evomem:v0.2.0 --repo forgeprint/evomem` 0
 döndü: bir SLSA provenance v1 kaydı, imzalayan
 `image.yml@refs/tags/v0.2.0`.
 
+**Birleştirmeler (kullanıcının isteğiyle, 2026-12-14).** #42–#44
+kullanıcı tarafından birleştirilmişti; #45 (go_router 18.2.0) çakışıyordu:
+#42 aynı yerde http'yi yükseltmişti, ikisi de tutuldu. Asıl engel main'in
+kırmızı olmasıydı: #44 very_good_analysis'i 11.1.0'a çıkardı, o Dart ^3.14
+istiyor, CI Flutter 3.47.5'te sabit, `flutter` işi `pub get`'te düşüyordu.
+Kullanıcı 11.0.0'a geri almayı seçti (Flutter'ı yükseltmek yerine); #45'e
+eklendi, yerelde format/analyze temiz, 238 test geçti, CI'da altı iş yeşil,
+birleştirildi (220f403); main'in CI'ı yeşil. #46 main ile güncellendi ve
+birleştirildi (a762707); #47 main'e taşındı.
+
 **Açık**
 
-- Bu notlar #46'nın üstüne yığıldı (aynı üç dosya); önce #46 birleşmeli.
+- Flutter sabitinin yükseltilmesi; o olmadan very_good_analysis 11.1.0
+  geçmez.
