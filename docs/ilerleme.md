@@ -4947,3 +4947,101 @@ ADR-0045 yazıldı (ADR-0043 §5'i ve `get_note` sözleşmesini değiştirir);
 - Not: `Dockerfile.server` `golang:1.27-alpine` kullanıyor, `go.mod` 1.26;
   derleme geçti, uyumsuzluk değil, ama `skills-go.md`'deki "1.26" satırıyla
   birlikte okunmalı.
+
+## 2026-12-14 — Faz 14–25 sıralandı (araştırma)
+
+Kullanıcı "internette araştır, yenilikçi neler ekleyebiliriz, fazlar halinde
+sun" dedi (2026-12-13), sonra "ayrı dal açmadan doğrudan `main`'de `plan.md`
+ve `durum.md`'ye işle" dedi (2026-12-14). Bu bölüm `CLAUDE.md` §4 gereği
+eklendi; kullanıcı yalnız iki dosyayı anmıştı.
+
+**Ne yapıldı**
+
+- Dört kolda web araştırması (geri çağırma kalitesi, ajan hafızası
+  sistemleri, MCP'nin güncel durumu, yakalama ve yerel-öncelik), erişim
+  tarihi 2026-12-13. Notlar `research_notes/Evomem yenilik yol haritası/`,
+  rapor `reports/Evomem yenilik yol haritası.md`. **İkisi de izlenmiyor**,
+  commit edilmedi.
+- `plan.md`'ye Faz 14–25 eklendi, `durum.md`'ye tablo satırları ve "Sırada —
+  kod" girişi. Hiçbir ADR'ye dokunulmadı, kod yazılmadı.
+
+**Araştırma notlarının depoyla çeliştiği yerler** (notlar depoyu görmeden
+yazıldı; kodda bakıldı)
+
+- "2026-07-28 bekleyen bir kırılma": değil. `core/mcp/protocol.go` iki
+  dönemi sunuyor (`Modern = "2026-07-28"`, `server/discover`). Eksik olan:
+  `instructions` hiçbir yanıtta yok; `ttlMs` / `cacheScope` yalnız
+  `tools/list`'te (`tools.go:186`); `ping` iki dönemde de yanıtlanıyor
+  (`server.go:100`).
+- "Bağlayıcı metni işaretlenmiyor": işaretleniyor (`core/connect/connect.go`,
+  koşulsuz `MarkTainted`). Gerçek boşluk: `core/organize/prompt.go:51`
+  notları kümeleme modeline `"%s: %s\n"` ile, köken işareti olmadan yazıyor
+  (`core/organize`'da "taint" ya da "untrusted" geçmiyor).
+- "Yok-konu katmanlı ölçüm kümesi kurulmalı": var
+  (`core/recall/testdata/recall.json`, 54 sorgu).
+- "Çok parçalı gömme gerekli": Faz 13 madde 5 sayımı en uzun notu 71
+  karakter buldu; faz değil, yeniden sayım kapısı.
+
+**Fazların yaslandığı kaynaklar** (erişim 2026-12-13)
+
+Bu oturumda resmi sayfanın arama özetinden doğrulanan iki iddia:
+
+- MCP 2026-07-28 `initialize` el sıkışmasını ve oturumları kaldırıyor,
+  `server/discover` sunucuda zorunlu:
+  <https://modelcontextprotocol.io/specification/2026-07-28/changelog>
+- claude.ai özel bağlayıcıları statik istek başlığını kabul ediyor (en çok
+  dört başlık): <https://claude.com/docs/connectors/building/authentication>
+
+Geri kalanı araştırma notlarından geliyor ve **bu oturumda yeniden
+okunmadı**; kod yazılmadan önce okunur:
+
+- Faz 14: Claude Code araçları erteliyor, sunucu `instructions`'ı 4.096
+  karakterde kesiliyor — <https://code.claude.com/docs/en/mcp>
+- Faz 15: hafıza zehirleme çalışmaları ve OWASP ASI06 yazma yolunda köken
+  ve kaynak ayrımı öneriyor —
+  <https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/>.
+  Yazma yolu incelenen altı sistemin hiçbirinde insan kapılı yazma
+  belgelenmemiş; dört sistem bu açıdan incelenmedi.
+- Faz 16: kosinüs puanları sorgular arasında karşılaştırılamaz; en yüksek
+  puan / sapma / fark sezgiselleri çekimserlikte en zayıf seçenekler —
+  <https://arxiv.org/html/2402.12997v5>. Hiçbir adayın ilgili olmadığı
+  durumu ölçtüğü okunmadı: hipotez. Ollama'nın belgelenmiş API'sinde rerank
+  ucu yok — <https://docs.ollama.com/llms.txt>
+- Faz 17: Snowball Türkçe yalnız ad ve ad-eylem eklerini atıyor —
+  <https://snowballstem.org/algorithms/turkish/stemmer.html>. Çalıştırılmadı.
+- Faz 18: otomatik geçersiz kılmanın aleyhine sayılar (satıcının kendi
+  makalesi dahil) raporda; birincil sayfalar özetleyiciyle okundu.
+- Faz 21: paylaşım hedefi yalnız Chromium'da —
+  <https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target>
+- Faz 25: ChatGPT özel API anahtarı gönderemiyor —
+  <https://developers.openai.com/apps-sdk/build/auth>
+
+**Takvime konmayanlar** — raporun önerisi, karar değil:
+
+- Uçtan uca şifreleme: sunucu döküm ve kümeleme için düz metin istiyor;
+  cgo'suz bekleme hali şifrelemesi başka bir sürücü demek (ADR-0001).
+- Otomatik LLM ile geçersiz kılma ve bilgi çizgesi çıkarımı: kanıt aleyhte,
+  küçük yerel modelle şema hataları.
+- Hazır eşitleme motorları: her biri kendi servisini, yerel uzantıyı ya da
+  başka bir Dart yığınını istiyor.
+- HyDE, sorgu genişletme, geç parçalama: bu boyutta kanıt yok; HyDE'nin
+  sızıntıyı artıracağı çıkarım.
+- Yeniden sıralayıcı ve gömme modeli değişimi: yalnız Faz 16'nın deneyi
+  ayrım gösterirse.
+- Özet ve yeniden gösterme: insanların değer verdiğine dair kanıt bulunmadı.
+- Cihaz üstü konuşma tanıma: yeni modellerin çoğunda Türkçe yok.
+- Yalnız telefona ait yakalama: Faz 11'in açık kutuları olarak kalıyor.
+
+**Açık**
+
+- Her fazın "Önce karar" satırı. Karar beklemeden başlayabilen: Faz 14
+  (stdio iptali hariç), Faz 15'in testleri, Faz 16.
+- ADR-0003 satır 49 "PostgreSQL has no built-in Turkish dictionary" diyor;
+  araştırma notuna göre PostgreSQL belgesi `turkish`'i yerleşik sayıyor.
+  İkisi de çalıştırılmadı. Kayda dokunulmadı; Faz 16'nın testi kapatır.
+- `durum.md`'deki "`/mcp` dizine listelenemez: OAuth yok" satırı olduğu
+  gibi bırakıldı: Anthropic'in sayfası dizin listelemelerinde de istek
+  başlığını anlatıyor, ama dizin inceleme ölçütleri okunmadı.
+- `reports/` ve `research_notes/` izlenecek mi.
+- Bu değişiklik commit edilmedi; `main` korumalı, doğrudan itme kullanıcının
+  kararı.

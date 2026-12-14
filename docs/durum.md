@@ -4,9 +4,11 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-13 · Sürüm: **v0.1.1 yayında**; v0.2.0 etiketli, taslak yayın bekliyor
+Son güncelleme: 2026-12-14 · Sürüm: **v0.1.1 yayında**; v0.2.0 etiketli, taslak yayın bekliyor
 
-**Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok.
+**Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR: dört
+dependabot güncellemesi (#42–#45). **Faz 14–25 sıralandı** (2026-12-14);
+hiçbiri başlamadı, hiçbir kararı verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
 Kalanların çoğu cihazda ya da gerçek hizmetle deneme **[SEN]**; kodda kalan
 iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
@@ -30,6 +32,18 @@ iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 | 11 Mobil | Kısmen (ADR-0050, `main`'de): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
 | 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
+| 14 MCP uyum denetimi, `instructions` | başlamadı; karar yalnız stdio iptali için (ADR-0040) |
+| 15 Köken regresyonu ve miras | başlamadı; testler karar istemez, miras ADR-0009'u genişletir |
+| 16 Geri çağırma ölçümü | başlamadı; karar istemez |
+| 17 Türkçe normalleştirme | başlamadı; Faz 16'nın testine ve ADR-0003 kararına bağlı |
+| 18 Düzeltme geçmişi, "yerini alır" | başlamadı; önce karar (ADR-0012/0019/0020, ADR-0013/0042) |
+| 19 Notlar MCP kaynağı olarak | başlamadı; önce yeni ADR |
+| 20 Hafıza taşınabilirliği | başlamadı; önce karar (`source_type`, döküm biçimi) |
+| 21 Web'den yakalama | başlamadı; önce karar (ADR-0009, ADR-0010, ADR-0002) |
+| 22 Öneriyi istemcide onaylama | başlamadı; önce karar (ADR-0042) |
+| 23 Yeni çekme kaynakları | başlamadı; önce karar (hangisi; ADR-0002) |
+| 24 İki cihazda düzenleme | başlamadı; önce karar (ADR-0012); Faz 18'in sayımına bağlı |
+| 25 OAuth | başlamadı; istenmezse açılmaz (ADR-0041, ADR-0030) |
 
 Plan dışı işler (`plan.md`'deki "Plan dışı" bölümleri): döküm, dağıtım,
 kümeler, bağlayıcılar, panel, PostgreSQL göçü — oradaki tek açık kutu
@@ -127,6 +141,24 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 ## Sırada — kod
 
 Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
+2026-12-14'te **Faz 14–25** eklendi (2026-12-13 araştırmasından; gerekçe
+`ilerleme.md`'de o tarihli bölümde). Öneri olarak yazıldı: her fazın "Önce
+karar" satırı açık.
+
+- **Karar beklemeden başlayabilen:** Faz 14 (stdio iptali hariç:
+  `instructions`, uyum denetimi), Faz 15'in ilk üç kutusu (giriş yolu
+  testleri), Faz 16 (ölçüm). Üçü de gerçek dış hizmet istemez; 14 ve 15
+  `go test` ile kanıtlanır, 16'nın deneyleri yerel modelle koşar.
+- **Beklenen kararlar, sırayla:** stdio iptali (ADR-0040); türetilmiş
+  içerikte köken mirası (ADR-0009); Türkçe normal biçimi (ADR-0003, şema 9);
+  düzeltme geçmişinin kapsamı (ADR-0012/0019/0020); kaynak yeteneği (yeni
+  ADR). Faz 20–25'inkiler `plan.md`'de.
+- **Açık soru:** ADR-0003 "PostgreSQL has no built-in Turkish dictionary"
+  diyor; araştırma notuna göre PostgreSQL belgesi `turkish`'i yerleşik
+  Snowball dilleri arasında sayıyor. İkisi de çalıştırılmadı; Faz 16'nın iki
+  kelimelik testi kapatır. ADR'ye dokunulmadı.
+- **Tam rapor depoda izlenmiyor:** `reports/` ve `research_notes/`
+  commit edilmedi; izlenip izlenmeyeceği karar bekliyor.
 
 - **Faz 6'nın kod işleri bitti** (`ilerleme.md`, 2026-12-06 ikinci bölüm).
   Kalan iki madde senin: ADR-0017 notu, gerçek Telegram/Jira/uzak
