@@ -4,10 +4,10 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-14 · Sürüm: **v0.1.1 yayında**; v0.2.0 etiketli, taslak yayın bekliyor
+Son güncelleme: 2026-12-14 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
-**Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR: dört
-dependabot güncellemesi (#42–#45). **Faz 14–25 sıralandı** (2026-12-14);
+**Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
+(2026-12-14: #42–#47 birleşti). **Faz 14–25 sıralandı** (2026-12-14);
 hiçbiri başlamadı, hiçbir kararı verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
 Kalanların çoğu cihazda ya da gerçek hizmetle deneme **[SEN]**; kodda kalan
@@ -30,7 +30,7 @@ iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 | 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, `main`'de; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
 | 10 Küme sync | Tamam (ADR-0049, `main`'de): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
 | 11 Mobil | Kısmen (ADR-0050, `main`'de): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
-| 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı (koşmadı), kurulum betiği; v0.2.0 etiketi [SEN] |
+| 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı, kurulum betiği; v0.2.0 yayında, imaj public ve attestation'ı doğrulandı |
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 | 14 MCP uyum denetimi, `instructions` | başlamadı; karar yalnız stdio iptali için (ADR-0040) |
 | 15 Köken regresyonu ve miras | başlamadı; testler karar istemez, miras ADR-0009'u genişletir |
@@ -121,17 +121,16 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
 2. **Tünel kur** (cloudflared ya da ngrok) → Telegram ve Jira webhook'ları
    `evomem serve`'e ulaşsın. `evomem serve` TLS sunmuyor, bilinçli (ADR-0010).
 3. **Gerçek bot / gerçek Jira ile dene.** Adımlar `docs/api.md`'de.
-4. **Açık dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
+4. **Flutter sabiti** (`ci.yml`'da 3.47.5): very_good_analysis 11.1.0
+   Dart ^3.14 istiyor; #44 bu yüzden main'i kırdı, #45'te 11.0.0'a geri
+   alındı. Dependabot yeniden açarsa, Flutter yükseltilmeden geçmez.
+   Yükseltmek ayrı iş, yerel SDK da yükselmeli.
+5. **Dependabot PR'larına bak.** `gomod` güncellemesi kabul edilirse elle
    `go mod vendor` ister.
-5a. **Faz 13 madde 1a:** gerçek istemcide 100.000 karakterlik notu
+6. **Faz 13 madde 1a:** gerçek istemcide 100.000 karakterlik notu
    `get_note` ile okumayı dene (yalnızca 1b'nin önceliğini belirler).
-6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
+7. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
-7. **v0.2.0'ı yayınla.** Etiket atıldı (5b16104, 2026-12-13); taslak
-   sürümde beş ikili + `SHA256SUMS`, notlar `docs/releases/v0.2.0.md`'den
-   konuldu. Oku ve yayınla. Sonra GHCR'de `evomem` paketini public yap (şu an
-   private: dışarıdan 401) ve `gh attestation verify
-   oci://ghcr.io/forgeprint/evomem:v0.2.0 --repo forgeprint/evomem` ile bak.
 8. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
    `key.properties` yaz, kur; uçak modunda Gruplar ekranı (ADR-0049); Türkçe
    metinleri ekranda oku.

@@ -5045,3 +5045,39 @@ okunmadı**; kod yazılmadan önce okunur:
 - `reports/` ve `research_notes/` izlenecek mi.
 - Bu değişiklik commit edilmedi; `main` korumalı, doğrudan itme kullanıcının
   kararı.
+
+## 2026-12-14 — v0.2.0 yayınlandı
+
+Kullanıcı taslağı yayınladığını söyledi, ama GitHub'da sürüm hâlâ taslaktı
+(`draft=true`, yayın tarihi yok; Latest v0.1.1). Kullanıcının isteğiyle
+(“Gerekli adımları at publish yap”) `gh release edit v0.2.0 --draft=false
+--latest` ile yayınlandı: 2026-12-14T07:49:05Z, Latest artık v0.2.0.
+
+**Doğrulama:** `darwin-arm64` ikilisi ve `SHA256SUMS` girişsiz indirildi;
+`shasum -a 256 -c` geçti, `gh attestation verify ... --repo
+forgeprint/evomem` 0 döndü.
+
+**İmaj public.** Paketin görünürlüğü organizasyon ayarı yüzünden
+kilitliydi ("disabled by organization administrators"); kullanıcı önce
+organizasyonun Packages → Package creation ayarında Public'i açtı, sonra
+paketi public yaptı. Görünürlük API'den değişmiyor. Doğrulama, girişsiz:
+anonim token alındı; `v0.2.0` ve `latest` aynı özet
+`sha256:dad0dd32…f55121`, `linux/amd64` + `linux/arm64`. `gh attestation
+verify oci://ghcr.io/forgeprint/evomem:v0.2.0 --repo forgeprint/evomem` 0
+döndü: bir SLSA provenance v1 kaydı, imzalayan
+`image.yml@refs/tags/v0.2.0`.
+
+**Birleştirmeler (kullanıcının isteğiyle, 2026-12-14).** #42–#44
+kullanıcı tarafından birleştirilmişti; #45 (go_router 18.2.0) çakışıyordu:
+#42 aynı yerde http'yi yükseltmişti, ikisi de tutuldu. Asıl engel main'in
+kırmızı olmasıydı: #44 very_good_analysis'i 11.1.0'a çıkardı, o Dart ^3.14
+istiyor, CI Flutter 3.47.5'te sabit, `flutter` işi `pub get`'te düşüyordu.
+Kullanıcı 11.0.0'a geri almayı seçti (Flutter'ı yükseltmek yerine); #45'e
+eklendi, yerelde format/analyze temiz, 238 test geçti, CI'da altı iş yeşil,
+birleştirildi (220f403); main'in CI'ı yeşil. #46 main ile güncellendi ve
+birleştirildi (a762707); #47 main'e taşındı.
+
+**Açık**
+
+- Flutter sabitinin yükseltilmesi; o olmadan very_good_analysis 11.1.0
+  geçmez.
