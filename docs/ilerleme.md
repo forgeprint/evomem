@@ -5057,10 +5057,16 @@ Kullanıcı taslağı yayınladığını söyledi, ama GitHub'da sürüm hâlâ 
 `shasum -a 256 -c` geçti, `gh attestation verify ... --repo
 forgeprint/evomem` 0 döndü.
 
+**İmaj public.** Paketin görünürlüğü organizasyon ayarı yüzünden
+kilitliydi ("disabled by organization administrators"); kullanıcı önce
+organizasyonun Packages → Package creation ayarında Public'i açtı, sonra
+paketi public yaptı. Görünürlük API'den değişmiyor. Doğrulama, girişsiz:
+anonim token alındı; `v0.2.0` ve `latest` aynı özet
+`sha256:dad0dd32…f55121`, `linux/amd64` + `linux/arm64`. `gh attestation
+verify oci://ghcr.io/forgeprint/evomem:v0.2.0 --repo forgeprint/evomem` 0
+döndü: bir SLSA provenance v1 kaydı, imzalayan
+`image.yml@refs/tags/v0.2.0`.
+
 **Açık**
 
-- GHCR paketi hâlâ private (anonim token isteği 401). Görünürlük yalnız
-  paket ayarlarından değişiyor **[SEN]**. Sonra imajın attestation'ı
-  `gh attestation verify oci://ghcr.io/forgeprint/evomem:v0.2.0` ile
-  doğrulanacak; bu yapılmadı.
 - Bu notlar #46'nın üstüne yığıldı (aynı üç dosya); önce #46 birleşmeli.

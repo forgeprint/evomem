@@ -4,7 +4,7 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-14 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj paketi henüz private
+Son güncelleme: 2026-12-14 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR: dört
 dependabot güncellemesi (#42–#45) ve Faz 14–25 sıralaması (#46). **Faz 14–25 sıralandı** (2026-12-14);
@@ -30,7 +30,7 @@ iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 | 9 Kaynaklar | Markdown (ADR-0044), GitHub bağlayıcısı ve Apple Notes tarifi (ADR-0047) tamam, `main`'de; toplu onay ölçümü bekliyor; gerçek deneme [SEN] |
 | 10 Küme sync | Tamam (ADR-0049, `main`'de): telefonda salt okunur küme kopyası; cihazda uçak modu denemesi [SEN] |
 | 11 Mobil | Kısmen (ADR-0050, `main`'de): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
-| 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı, kurulum betiği; v0.2.0 yayında; GHCR paketini public yapmak [SEN] |
+| 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı, kurulum betiği; v0.2.0 yayında, imaj public ve attestation'ı doğrulandı |
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 | 14 MCP uyum denetimi, `instructions` | başlamadı; karar yalnız stdio iptali için (ADR-0040) |
 | 15 Köken regresyonu ve miras | başlamadı; testler karar istemez, miras ADR-0009'u genişletir |
@@ -127,15 +127,10 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
    `get_note` ile okumayı dene (yalnızca 1b'nin önceliğini belirler).
 6. **ADR-0017 satır 58'e değişiklik notu** — "`ci.yml` uses `@v7`" diyor,
    `ci.yml` SHA'ya sabitli. Kayıt değişikliği senin kararın.
-7. **GHCR'de `evomem` paketini public yap** (forgeprint → Packages →
-   evomem → Package settings → Change visibility; API'de karşılığı yok).
-   v0.2.0 2026-12-14'te yayınlandı; paket hâlâ private (dışarıdan 401).
-   Sonra `gh attestation verify oci://ghcr.io/forgeprint/evomem:v0.2.0
-   --repo forgeprint/evomem` ile bakılır.
-8. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
+7. **Telefonda dene** (`docs/phone.md`): Android anahtarını üret,
    `key.properties` yaz, kur; uçak modunda Gruplar ekranı (ADR-0049); Türkçe
    metinleri ekranda oku.
-9. **GitHub bağlayıcısını gerçek token'la dene**; Apple Notes kısayolunu
+8. **GitHub bağlayıcısını gerçek token'la dene**; Apple Notes kısayolunu
    cihazda kur (`docs/api.md`).
 
 ## Sırada — kod
