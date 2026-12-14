@@ -266,12 +266,13 @@ depodaki bir kurulum betiği (tap ayrı bir herkese açık depo ister).
       (GHCR, amd64+arm64, etikette; **hiç koşmadı**, ilk etiket sınar),
       `scripts/install.sh` (SHA256SUMS kontrolü; v0.1.1 ile gerçek denendi).
       Paket ilk yayında private başlar; public yapmak **[SEN]**
-- [ ] v0.2.0 — etiket **[SEN]**; önkoşul kalmadı, Faz 6–13 `main`'de
+- [x] v0.2.0 — 2026-12-14 yayınlandı (Latest); önkoşul kalmadı, Faz 6–13 `main`'de
       (d5014f8). İlk `v*` etiketi `image.yml`'ı ilk kez koşturur.
       2026-12-13: sürüm notları `docs/releases/v0.2.0.md`; `release.sh
       v0.2.0` yerelde geçti; v0.1.1 deposu yükseltmede açıldı. Etiket
-      atıldı (5b16104); `release` ve `image` ilk koşuda geçti. Kalan:
-      taslağı yayınlamak ve paketi public yapmak **[SEN]**
+      atıldı (5b16104); `release` ve `image` ilk koşuda geçti.
+      2026-12-14: taslak yayınlandı; indirilen ikilinin checksum'ı ve
+      attestation'ı doğrulandı. Kalan: GHCR paketini public yapmak **[SEN]**
 
 ## Faz 13: Uzun notlar ve model olmadan geri çağırma
 2026-12-11'de eklendi. Kaynak: `mksglu/context-mode`'un (ELv2) arama ve

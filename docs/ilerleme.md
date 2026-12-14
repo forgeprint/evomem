@@ -5045,3 +5045,22 @@ okunmadı**; kod yazılmadan önce okunur:
 - `reports/` ve `research_notes/` izlenecek mi.
 - Bu değişiklik commit edilmedi; `main` korumalı, doğrudan itme kullanıcının
   kararı.
+
+## 2026-12-14 — v0.2.0 yayınlandı
+
+Kullanıcı taslağı yayınladığını söyledi, ama GitHub'da sürüm hâlâ taslaktı
+(`draft=true`, yayın tarihi yok; Latest v0.1.1). Kullanıcının isteğiyle
+(“Gerekli adımları at publish yap”) `gh release edit v0.2.0 --draft=false
+--latest` ile yayınlandı: 2026-12-14T07:49:05Z, Latest artık v0.2.0.
+
+**Doğrulama:** `darwin-arm64` ikilisi ve `SHA256SUMS` girişsiz indirildi;
+`shasum -a 256 -c` geçti, `gh attestation verify ... --repo
+forgeprint/evomem` 0 döndü.
+
+**Açık**
+
+- GHCR paketi hâlâ private (anonim token isteği 401). Görünürlük yalnız
+  paket ayarlarından değişiyor **[SEN]**. Sonra imajın attestation'ı
+  `gh attestation verify oci://ghcr.io/forgeprint/evomem:v0.2.0` ile
+  doğrulanacak; bu yapılmadı.
+- Bu notlar #46'nın üstüne yığıldı (aynı üç dosya); önce #46 birleşmeli.
