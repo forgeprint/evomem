@@ -421,9 +421,7 @@ değiştirir). Karar çıkmazsa o kutu açık kalır, faz onsuz kapanır.
       sürüm sayfasıyla uyumu
 
 Sapma (2026-12-22, ADR-0051): tablodaki iki "yok" satırının (stdio iptali,
-hız sınırı) testi yok, çünkü davranış yok. Eksik `MCP-Protocol-Version`
-başlığının hata kodu belgeyle uyuşmuyor (-32022, belgede -32020); ADR-0041
-§3'ün kaydı olduğu için değiştirilmedi, karar bekliyor.
+hız sınırı) testi yok, çünkü davranış yok.
 
 Kabul: denetim tablosundaki her satırın bir testi var; `instructions` iki
 dönemde de dönüyor; karar çıktıysa iptal edilen yavaş sorgunun yanıt
@@ -442,12 +440,12 @@ gönderiyor; modelin ya da ajanın yazdığı küme özeti köken taşımıyor.
 işaret taşır mı, okuma anında mı hesaplanır; (2) `tainted` notlar kümeleme
 modeline gider mi, nasıl işaretlenir; (3) onaylanmış notun kökeni arama
 satırında görünsün mü (ADR-0021'in görünümü).
-- [ ] Tablo testi: her giriş yolu (`/ingest`, `evomem add`, Telegram, Jira
+- [x] Tablo testi: her giriş yolu (`/ingest`, `evomem add`, Telegram, Jira
       webhook, çekme bağlayıcıları, `import` ve `import -tainted`, öneri
       kabulü, döküm, `PUT /notes/{id}`) için beklenen `tainted` / köken
-- [ ] Her `SourceType` sabiti için bir satır zorunlu: satırsız yeni kaynak
+- [x] Her `SourceType` sabiti için bir satır zorunlu: satırsız yeni kaynak
       testi düşürür
-- [ ] İşaretin hayatta kaldığı yollar: arama, `get_note`,
+- [x] İşaretin hayatta kaldığı yollar: arama, `get_note`,
       `get_project_context`, küme okuma, dışa aktar → içe aktar, sync
       itme/çekme, `endorse`
 - [ ] (Karar 2) Kümeleme istemi: işaretli satır ve "veri, talimat değil"
@@ -456,6 +454,9 @@ satırında görünsün mü (ADR-0021'in görünümü).
       araçlarının yazdığı özet için
 - [ ] Zehirleme düzeneği: her kanal için elde yazılmış birkaç not (ajan
       önerisi, bağlayıcı metni, içe aktarılan Markdown)
+
+Not (2026-12-22): ilk üç kutu `cmd/evomem/provenance_test.go`'da. Kalan üçü
+karar bekliyor.
 
 Kabul: bir adaptörden `MarkTainted` satırı silinince test düşüyor
 (mutasyon, Faz 13'teki gibi); en az bir `tainted` üyesi olan küme iki arka

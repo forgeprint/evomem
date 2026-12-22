@@ -7,8 +7,9 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 Son güncelleme: 2026-12-22 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
-(2026-12-14: #42–#47 birleşti; 2026-12-22: #53). **Faz 14–25 sıralandı**
-(2026-12-14); yalnız Faz 14 yapıldı, ötekilerin kararı verilmedi.
+(2026-12-14: #42–#47 birleşti; 2026-12-22: #53, #54). **Faz 14–25 sıralandı**
+(2026-12-14); Faz 14 ve Faz 15'in testleri yapıldı, ötekilerin kararı
+verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
 Kalanların çoğu cihazda ya da gerçek hizmetle deneme **[SEN]**; kodda kalan
 iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
@@ -33,7 +34,7 @@ iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 | 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı, kurulum betiği; v0.2.0 yayında, imaj public ve attestation'ı doğrulandı |
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 | 14 MCP uyum denetimi, `instructions` | kod işleri tamam (ADR-0051); stdio iptali karar bekliyor (ADR-0040) |
-| 15 Köken regresyonu ve miras | başlamadı; testler karar istemez, miras ADR-0009'u genişletir |
+| 15 Köken regresyonu ve miras | testler tamam; miras, istem işareti ve zehirleme düzeneği karar bekliyor (ADR-0009) |
 | 16 Geri çağırma ölçümü | başlamadı; karar istemez |
 | 17 Türkçe normalleştirme | başlamadı; Faz 16'nın testine ve ADR-0003 kararına bağlı |
 | 18 Düzeltme geçmişi, "yerini alır" | başlamadı; önce karar (ADR-0012/0019/0020, ADR-0013/0042) |
@@ -155,12 +156,14 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
 `ilerleme.md`'de o tarihli bölümde). Öneri olarak yazıldı: her fazın "Önce
 karar" satırı açık.
 
-- **Karar beklemeden başlayabilen:** Faz 15'in ilk üç kutusu (giriş yolu
-  testleri), Faz 16 (ölçüm). İkisi de gerçek dış hizmet istemez; 15
-  `go test` ile kanıtlanır, 16'nın deneyleri yerel modelle koşar.
-- **Faz 14'ten kalan üç karar** (ADR-0051 "Not decided here"): stdio iptali
-  (ADR-0040); eksik `MCP-Protocol-Version` başlığının kodu, belgede -32020,
-  bizde -32022 (ADR-0041 §3); araç çağrılarına hız sınırı.
+- **Karar beklemeden başlayabilen:** Faz 16 (ölçüm). Gerçek dış hizmet
+  istemez; deneyleri yerel modelle koşar.
+- **Açık soru (Faz 15'te bulundu):** `PUT /notes/{id}` metadata'yı bütünüyle
+  değiştiriyor; `tainted`'ı içermeyen bir gövde işareti siler. Telefon
+  notun tam metadata'sını gönderiyor, yani bugün kaybolmuyor. Sunucu
+  işareti kendisi mi korumalı? ADR-0019 / ADR-0021 kararı.
+- **Faz 14'ten kalan iki karar** (ADR-0051 "Not decided here"): stdio iptali
+  (ADR-0040); araç çağrılarına hız sınırı.
 - **Beklenen kararlar, sırayla:** türetilmiş
   içerikte köken mirası (ADR-0009); Türkçe normal biçimi (ADR-0003, şema 9);
   düzeltme geçmişinin kapsamı (ADR-0012/0019/0020); kaynak yeteneği (yeni
@@ -252,8 +255,10 @@ bir PostgreSQL (`sslmode=require`), gerçek bir telefon. Neyin gerçekten
   `evomem duplicates` ikisini listeler. Vault özellikleri (`tags`) aranmıyor.
   Silinen notun dosyası, tombstone'u arşivlenene kadar atlanıyor; sonra eski
   export onu geri getirir. Gerçek Obsidian ile denenmedi. → ADR-0044
-- **Yeni bir adaptör `MarkTainted` çağırmayı unutursa** özellik sessizce
-  kaybolur; gözden geçirme maddesi. → ADR-0009
+- **Yeni bir adaptör `MarkTainted` çağırmayı unutursa** özellik
+  kaybolur. Yeni bir `SourceType` ya da çekme bağlayıcısı getiriyorsa test
+  yakalıyor (`provenance_test.go`); var olan türü kullanan ikinci bir
+  adaptörü yakalamıyor. → ADR-0009
 - **Arşivleme senkronize edilmemiş notu silmiyor.** → ADR-0012
 - **Flutter testleri `databaseFactoryFfiNoIsolate` kullanmak zorunda.** Yeni
   bir test dosyası `test/sqflite_test_setup.dart`'ı kullanmalı.
