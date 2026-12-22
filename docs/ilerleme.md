@@ -5166,3 +5166,47 @@ yanlış" hatasının portu başka bir PostgreSQL tutuyor demek olabileceği.
   çıkıyor, bu yüzden ajan sebebi hiç göremiyor. Handshake'i tamamlayıp hatayı
   tool sonucu olarak vermek sebebi görünür kılar; karşılığında "bağlı ama
   çalışmıyor" durumu doğar. ADR ister.
+
+---
+
+## 2026-12-22 — Faz 14: MCP uyum denetimi ve `instructions`
+
+2026-07-28 belgesinin değişiklik kaydı ve değiştirdiği sayfalar yeniden
+okundu; sonuç `docs/mcp.md`'de bir tablo, her satırında onu tutan testin adı.
+Kararlar ADR-0051'de.
+
+### Yapılanlar
+
+- **`instructions`** `server/discover` ve `initialize`'da, aynı metin.
+  Metni kullanıcı onayladı; en çok 600 karakter, test tutuyor. Test ayrıca
+  metnin andığı her aracın gerçekten var olduğunu denetliyor.
+- **`server/discover`'da `ttlMs` / `cacheScope`.** Belge zorunlu tutuyor,
+  bizde yalnız `tools/list`'te vardı.
+- **`ping`** 2026-07-28'de kaldırılmış: modern dönemde -32601 (HTTP'de 404),
+  eski dönemde boş yanıt sürüyor.
+- **HTTP'de zorunlu `_meta` alanı eksikse 400.** 200 dönüyorduk. ADR-0041
+  "belge bu hata için durum adı vermiyor" diyordu; veriyor. O kayda not
+  düşüldü.
+- **`propose_note`** açıklaması, sonucu ve kuyruk dolu hatası artık paneli
+  de söylüyor (ADR-0042). Üç küme aracının açıklaması "cluster" sözcüğüyle
+  açılıyor.
+- 2025-11-25'ten eski bir sürüm isteyen istemciye verilen yanıt zaten
+  uygundu; testi yoktu, eklendi.
+
+Testler önce yazıldı ve kırmızı görüldü (son maddeninki hariç: davranış
+vardı).
+
+### Denetimin bulduğu, değiştirilmeyen üç şey
+
+Üçü de karar istiyor, `durum.md`'de:
+
+- stdio'da iptal edilen isteğe yine yanıt yazılıyor (ADR-0040).
+- `MCP-Protocol-Version` başlığı hiç yoksa belge -32020 diyor, biz -32022
+  dönüyoruz; durum kodu aynı, 400. ADR-0041 §3'ün tablosu kayıtlı karar.
+- Araç çağrılarında hız sınırı yok; belge her sunucudan istiyor.
+
+### Doğrulanmayan
+
+`instructions`'ın bir istemcide modele gerçekten gösterildiği ve hafızaya
+başvurmayı artırdığı ölçülmedi. Modern dönemde hâlâ `ping` gönderen bir
+istemci olup olmadığına bakılmadı.

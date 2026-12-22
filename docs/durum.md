@@ -7,8 +7,8 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 Son güncelleme: 2026-12-22 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
-(2026-12-14: #42–#47 birleşti). **Faz 14–25 sıralandı** (2026-12-14);
-hiçbiri başlamadı, hiçbir kararı verilmedi.
+(2026-12-14: #42–#47 birleşti; 2026-12-22: #53). **Faz 14–25 sıralandı**
+(2026-12-14); yalnız Faz 14 yapıldı, ötekilerin kararı verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
 Kalanların çoğu cihazda ya da gerçek hizmetle deneme **[SEN]**; kodda kalan
 iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
@@ -32,7 +32,7 @@ iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 | 11 Mobil | Kısmen (ADR-0050, `main`'de): Türkçe, 9 ekranda erişilebilirlik testi, Android release imzası; arka plan kaydı ve paylaşım menüsü yapılmadı; cihazda deneme [SEN] |
 | 12 İşletim | Tamam (ADR-0048, `main`'de): CI'da `race` ve `postgres` işleri, log sınırı, yedek tarifi, GHCR iş akışı, kurulum betiği; v0.2.0 yayında, imaj public ve attestation'ı doğrulandı |
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
-| 14 MCP uyum denetimi, `instructions` | başlamadı; karar yalnız stdio iptali için (ADR-0040) |
+| 14 MCP uyum denetimi, `instructions` | kod işleri tamam (ADR-0051); stdio iptali karar bekliyor (ADR-0040) |
 | 15 Köken regresyonu ve miras | başlamadı; testler karar istemez, miras ADR-0009'u genişletir |
 | 16 Geri çağırma ölçümü | başlamadı; karar istemez |
 | 17 Türkçe normalleştirme | başlamadı; Faz 16'nın testine ve ADR-0003 kararına bağlı |
@@ -155,11 +155,13 @@ Sıra 2026-12-06'da verildi: **Faz 6–12**, kutularıyla `plan.md`'de.
 `ilerleme.md`'de o tarihli bölümde). Öneri olarak yazıldı: her fazın "Önce
 karar" satırı açık.
 
-- **Karar beklemeden başlayabilen:** Faz 14 (stdio iptali hariç:
-  `instructions`, uyum denetimi), Faz 15'in ilk üç kutusu (giriş yolu
-  testleri), Faz 16 (ölçüm). Üçü de gerçek dış hizmet istemez; 14 ve 15
+- **Karar beklemeden başlayabilen:** Faz 15'in ilk üç kutusu (giriş yolu
+  testleri), Faz 16 (ölçüm). İkisi de gerçek dış hizmet istemez; 15
   `go test` ile kanıtlanır, 16'nın deneyleri yerel modelle koşar.
-- **Beklenen kararlar, sırayla:** stdio iptali (ADR-0040); türetilmiş
+- **Faz 14'ten kalan üç karar** (ADR-0051 "Not decided here"): stdio iptali
+  (ADR-0040); eksik `MCP-Protocol-Version` başlığının kodu, belgede -32020,
+  bizde -32022 (ADR-0041 §3); araç çağrılarına hız sınırı.
+- **Beklenen kararlar, sırayla:** türetilmiş
   içerikte köken mirası (ADR-0009); Türkçe normal biçimi (ADR-0003, şema 9);
   düzeltme geçmişinin kapsamı (ADR-0012/0019/0020); kaynak yeteneği (yeni
   ADR). Faz 20–25'inkiler `plan.md`'de.
@@ -195,9 +197,8 @@ karar" satırı açık.
 - **Faz 8 bitti** (PR #31'in ikinci commit'i). Gerçek modelle ölçüldü: recall@5 tam metin
   0.087, hibrit 0.696; anlam tabanı 0.25 (kullanıcı seçti), tekrar eşiği
   0.92 — ikisi de ADR-0043'te sayılarıyla. Taban 25 notluk kümede ölçüldü;
-  büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Denenmedi: compose'daki `server`'ın `embedder`'a ağ
-  üzerinden ulaşması (ölçüm geçici, loopback'e açılmış bir konteynerle
-  yapıldı).
+  büyük depoda konusu olmayan arama yine de bir iki not döndürebilir. Compose'daki `server` `embedder`'a ağ üzerinden
+  ulaşıyor (2026-12-22'de görüldü: 11 not gömüldü).
 - **Faz 11'de kalan iki kutu** (arka planda kayıt, paylaşım menüsü) cihaz
   ve yerel kod istiyor; paylaşım yeni bir eklenti, yani ADR-0002 kararı.
   Kullanıcı karar verene kadar açık.

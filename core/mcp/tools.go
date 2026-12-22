@@ -43,8 +43,8 @@ const (
 
 // Six tools read, one proposes, and three write a grouping.
 //
-// propose_note puts a suggestion in a queue that only `evomem review` reads;
-// a person accepting it is what creates the note. The alternative — letting a
+// propose_note puts a suggestion in a queue only a person reads, in the panel
+// or with `evomem review` (ADR-0042); a person accepting it is what creates the note. The alternative — letting a
 // model write directly — would mean a store whose contents a person never
 // chose, feeding a store a person is asked to trust. See ADR-0013.
 //
@@ -112,7 +112,7 @@ func (s *Server) listTools() map[string]any {
 		{
 			"name":        "propose_note",
 			"title":       "Propose something worth remembering",
-			"description": "Propose a note for review. Nothing is remembered until a person accepts it with `evomem review`, and nothing you propose can be searched or read back before then. Propose what turned out to be true and would save the next session the work, in one or two sentences that state the answer rather than the question.",
+			"description": "Propose a note for review. Nothing is remembered until a person accepts it, in the panel or with `evomem review`, and nothing you propose can be searched or read back before then. Propose what turned out to be true and would save the next session the work, in one or two sentences that state the answer rather than the question.",
 			"inputSchema": object(map[string]any{
 				"project_id": str("The project this belongs to. `list_projects` says what exists."),
 				"content":    str("The note. State the finding, not the story of finding it."),
@@ -146,7 +146,7 @@ func (s *Server) listTools() map[string]any {
 		{
 			"name":        "delete_cluster",
 			"title":       "Remove a group",
-			"description": "Delete a grouping. The notes in it are untouched: this takes the label off, which is how a grouping that turned out wrong is undone.",
+			"description": "Delete a cluster, a named group of notes. The notes in it are untouched: this takes the label off, which is how a grouping that turned out wrong is undone.",
 			"inputSchema": object(map[string]any{
 				"id": str("The cluster id."),
 			}, "id"),
@@ -154,7 +154,7 @@ func (s *Server) listTools() map[string]any {
 		{
 			"name":        "list_clusters",
 			"title":       "List groups",
-			"description": "List a project's groupings, most recently changed first, with how many notes are in each. A size is worth reading: a cluster of one and a cluster of everything are both usually mistakes.",
+			"description": "List a project's clusters, the named groups of notes, most recently changed first, with how many notes are in each. A size is worth reading: a cluster of one and a cluster of everything are both usually mistakes.",
 			"inputSchema": object(map[string]any{
 				"project_id": str("The project to list. Omit for every project."),
 			}),
@@ -162,7 +162,7 @@ func (s *Server) listTools() map[string]any {
 		{
 			"name":        "get_cluster",
 			"title":       "Read a group",
-			"description": "Read one grouping and the notes in it, newest first.",
+			"description": "Read one cluster, a named group of notes, and the notes in it, newest first.",
 			"inputSchema": object(map[string]any{
 				"id": str("The cluster id."),
 			}, "id"),
@@ -663,7 +663,7 @@ func (s *Server) toolProposeNote(rc *call, raw json.RawMessage) (string, any, er
 	// will tell the user so.
 	text := fmt.Sprintf(
 		"Proposed as %s, waiting for review. It is not in memory: it cannot be searched or read back, "+
-			"and nothing will see it until a person accepts it with `evomem review`.",
+			"and nothing will see it until a person accepts it, in the panel or with `evomem review`.",
 		p.ID)
 	return text, structured, nil
 }

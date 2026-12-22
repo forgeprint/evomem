@@ -78,14 +78,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	result, era, rpcErr := s.dispatch(c, req)
 	if rpcErr != nil {
 		status := http.StatusOK
-		switch rpcErr.Code {
-		case codeMethodNotFound:
+		switch {
+		case rpcErr.Code == codeMethodNotFound:
 			status = http.StatusNotFound
-		case codeUnsupportedProtocolVersion:
+		case rpcErr.Code == codeUnsupportedProtocolVersion, rpcErr.malformed:
 			status = http.StatusBadRequest
 		}
 		// Any other JSON-RPC error goes back as 200 with the error in
-		// the body: neither revision names a status for it (ADR-0041).
+		// the body: neither revision names a status for it (ADR-0041,
+		// ADR-0051).
 		writeHTTPError(w, status, req.ID, rpcErr)
 		return
 	}

@@ -98,10 +98,12 @@ func (s *Server) dispatch(c *call, req request) (map[string]any, string, *rpcErr
 		result, err := s.callTool(c, req.Params)
 		return result, era, err
 	case "ping":
-		return map[string]any{}, era, nil
-	default:
-		return nil, "", errf(codeMethodNotFound, "unknown method %q", req.Method)
+		// Removed in 2026-07-28, required before it (ADR-0051).
+		if era == Legacy {
+			return map[string]any{}, era, nil
+		}
 	}
+	return nil, "", errf(codeMethodNotFound, "unknown method %q", req.Method)
 }
 
 // era decides which revision a request is speaking, and rejects it when the
@@ -125,8 +127,10 @@ func (s *Server) era(c *call, raw json.RawMessage) (string, *rpcError) {
 		if c.legacy {
 			return Legacy, nil
 		}
-		return "", errf(codeInvalidParams,
+		err := errf(codeInvalidParams,
 			"_meta.%s is required; a legacy client must send initialize first", metaProtocolVersion)
+		err.malformed = true
+		return "", err
 	}
 
 	if version != Modern && version != Legacy {
@@ -143,19 +147,25 @@ func (s *Server) era(c *call, raw json.RawMessage) (string, *rpcError) {
 	// must not assume a capability the client has not declared, so an
 	// absent field is malformed rather than an empty set.
 	if _, ok := p.Meta[metaClientCapabilities]; !ok {
-		return "", errf(codeInvalidParams, "_meta.%s is required", metaClientCapabilities)
+		err := errf(codeInvalidParams, "_meta.%s is required", metaClientCapabilities)
+		err.malformed = true
+		return "", err
 	}
 	return Modern, nil
 }
 
 // discover is how a modern client learns what this server speaks without
 // committing to a version. The specification requires every server to
-// implement it.
+// implement it, and to say how long the answer may be cached: it is the same
+// for every caller, so it is as public as the tool list and expires with it.
 func (s *Server) discover() map[string]any {
 	return map[string]any{
 		"supportedVersions": Supported,
 		"serverInfo":        s.info,
 		"capabilities":      s.capabilities(),
+		"instructions":      instructions,
+		"cacheScope":        "public",
+		"ttlMs":             toolCacheTTLMillis,
 	}
 }
 
@@ -192,5 +202,6 @@ func (s *Server) initialize(raw json.RawMessage) (map[string]any, *rpcError) {
 		"protocolVersion": version,
 		"capabilities":    s.capabilities(),
 		"serverInfo":      s.info,
+		"instructions":    instructions,
 	}, nil
 }

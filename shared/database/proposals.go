@@ -114,7 +114,7 @@ func (d *DB) Propose(ctx context.Context, p *Proposal) error {
 		return fmt.Errorf("database: counting proposals: %w", err)
 	}
 	if pending >= maxPendingProposals {
-		return fmt.Errorf("%w: %d are pending and the limit is %d; review them with evomem review",
+		return fmt.Errorf("%w: %d are pending and the limit is %d; review them in the panel or with evomem review",
 			ErrTooManyProposals, pending, maxPendingProposals)
 	}
 
