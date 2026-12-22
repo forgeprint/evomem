@@ -7,7 +7,7 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 Son güncelleme: 2026-12-22 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
-(2026-12-14: #42–#47 birleşti; 2026-12-22: #53, #54). **Faz 14–25 sıralandı**
+(2026-12-14: #42–#47 birleşti; 2026-12-22: #53–#55). **Faz 14–25 sıralandı**
 (2026-12-14); Faz 14 ve Faz 15'in testleri yapıldı, ötekilerin kararı
 verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
@@ -158,10 +158,6 @@ karar" satırı açık.
 
 - **Karar beklemeden başlayabilen:** Faz 16 (ölçüm). Gerçek dış hizmet
   istemez; deneyleri yerel modelle koşar.
-- **Açık soru (Faz 15'te bulundu):** `PUT /notes/{id}` metadata'yı bütünüyle
-  değiştiriyor; `tainted`'ı içermeyen bir gövde işareti siler. Telefon
-  notun tam metadata'sını gönderiyor, yani bugün kaybolmuyor. Sunucu
-  işareti kendisi mi korumalı? ADR-0019 / ADR-0021 kararı.
 - **Faz 14'ten kalan iki karar** (ADR-0051 "Not decided here"): stdio iptali
   (ADR-0040); araç çağrılarına hız sınırı.
 - **Beklenen kararlar, sırayla:** türetilmiş

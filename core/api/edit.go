@@ -30,7 +30,8 @@ type editRequest struct {
 // ordering its rows and updated_at is half of the sync cursor.
 //
 // A note from here is not marked tainted, for the same reason /ingest's is
-// not: it arrives under the user's own token.
+// not: it arrives under the user's own token. Nor is a mark it already has
+// cleared: only endorsing does that (ADR-0052).
 func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request) {
 	id, err := models.NormalizeULID(r.PathValue("id"))
 	if err != nil {
@@ -81,7 +82,7 @@ func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request) {
 		note.Content = trimmed
 	}
 	if req.Metadata != nil {
-		note.Metadata = *req.Metadata
+		note.ReplaceMetadata(*req.Metadata)
 	}
 
 	if err := s.store.Update(r.Context(), note); err != nil {
