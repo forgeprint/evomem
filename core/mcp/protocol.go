@@ -84,6 +84,12 @@ type rpcError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Data    any    `json:"data,omitempty"`
+
+	// malformed says the request lacks a _meta field every modern request
+	// must carry. The 2026-07-28 revision names an HTTP status for that
+	// and for no other invalid-params error (basic/index, "Per-request
+	// protocol fields", read 2026-12-22).
+	malformed bool
 }
 
 func (e *rpcError) Error() string { return e.Message }

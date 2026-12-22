@@ -222,7 +222,7 @@ func TestDiscover(t *testing.T) {
 func TestModernResultCarriesResultTypeAndServerInfo(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	d := modern(t, s, 1, "ping", "")
+	d := modern(t, s, 1, "tools/list", "")
 	if d.Result["resultType"] != "complete" {
 		t.Errorf("resultType is %v, want complete", d.Result["resultType"])
 	}
@@ -232,6 +232,93 @@ func TestModernResultCarriesResultTypeAndServerInfo(t *testing.T) {
 	}
 	if _, ok := meta[metaServerInfo]; !ok {
 		t.Errorf("_meta has no %s: %v", metaServerInfo, meta)
+	}
+}
+
+// The 2026-07-28 revision requires both caching hints on server/discover, not
+// only on the lists. The answer is the same for every caller, so it is public.
+func TestDiscoverCarriesCachingHints(t *testing.T) {
+	s, _ := newTestServer(t)
+
+	d := modern(t, s, 1, "server/discover", "")
+	if d.Result["cacheScope"] != "public" {
+		t.Errorf("cacheScope is %v, want public", d.Result["cacheScope"])
+	}
+	if ttl, ok := d.Result["ttlMs"].(float64); !ok || ttl < 0 {
+		t.Errorf("ttlMs is %v, want a number no less than 0", d.Result["ttlMs"])
+	}
+}
+
+// ping was removed in 2026-07-28 and is still required before it, so the
+// answer depends on the era.
+func TestPingIsAnsweredInTheLegacyEraOnly(t *testing.T) {
+	s, _ := newTestServer(t)
+
+	if d := modern(t, s, 1, "ping", ""); d.Error == nil || d.Error.Code != codeMethodNotFound {
+		t.Errorf("a modern ping got %+v, want method not found", d)
+	}
+
+	send(t, s, `{"jsonrpc":"2.0","id":2,"method":"initialize","params":{}}`)
+	d := send(t, s, `{"jsonrpc":"2.0","id":3,"method":"ping"}`)
+	if d.Error != nil {
+		t.Fatalf("a legacy ping failed: %+v", d.Error)
+	}
+	if len(d.Result) != 0 {
+		t.Errorf("a legacy ping returned %v, want an empty result", d.Result)
+	}
+}
+
+// A client may defer the tools and show a model only their names, so the
+// instructions are where it learns when to reach for this server at all. They
+// sit in every session's context, which is why their length is held down.
+func TestInstructionsInBothEras(t *testing.T) {
+	s, _ := newTestServer(t)
+
+	discovered, _ := modern(t, s, 1, "server/discover", "").Result["instructions"].(string)
+	opened, _ := send(t, s, `{"jsonrpc":"2.0","id":2,"method":"initialize","params":{}}`).Result["instructions"].(string)
+	if discovered == "" || discovered != opened {
+		t.Fatalf("instructions differ or are missing: discover %q, initialize %q", discovered, opened)
+	}
+
+	if n := len([]rune(discovered)); n > maxInstructionsChars {
+		t.Errorf("the instructions are %d characters, want at most %d", n, maxInstructionsChars)
+	}
+	first, _, _ := strings.Cut(discovered, ". ")
+	if !strings.Contains(first, "before starting a task") {
+		t.Errorf("the first sentence does not say when to look: %q", first)
+	}
+
+	// A tool the text names has to exist.
+	listed := map[string]bool{}
+	for _, raw := range modern(t, s, 3, "tools/list", "").Result["tools"].([]any) {
+		listed[raw.(map[string]any)["name"].(string)] = true
+	}
+	for i, part := range strings.Split(discovered, "`") {
+		if i%2 == 1 && !listed[part] {
+			t.Errorf("the instructions name %q, which is not a tool", part)
+		}
+	}
+}
+
+// A proposal is decided in the panel or in a terminal (ADR-0042); a model
+// told of only one sends the person to the wrong place.
+func TestProposeNoteNamesBothPlacesToDecide(t *testing.T) {
+	s, _ := newTestServer(t)
+
+	var description string
+	for _, raw := range modern(t, s, 1, "tools/list", "").Result["tools"].([]any) {
+		if tool := raw.(map[string]any); tool["name"] == "propose_note" {
+			description = tool["description"].(string)
+		}
+	}
+	result, _ := callTool(t, s, "propose_note", `{"project_id":"evomem","content":"a finding"}`)
+
+	for where, text := range map[string]string{"description": description, "result": toolText(t, result)} {
+		for _, place := range []string{"panel", "evomem review"} {
+			if !strings.Contains(text, place) {
+				t.Errorf("the %s does not mention %q: %s", where, place, text)
+			}
+		}
 	}
 }
 
@@ -258,6 +345,19 @@ func TestLegacyHandshake(t *testing.T) {
 	}
 	if _, ok := d.Result["_meta"]; ok {
 		t.Error("a legacy result carries _meta")
+	}
+}
+
+// 2025-11-25 says a server asked for a version it does not support answers
+// with one it does, and leaves the client to disconnect if that will not do.
+func TestAnOlderHandshakeIsOfferedTheLegacyRevision(t *testing.T) {
+	s, _ := newTestServer(t)
+	for _, version := range []string{"2024-11-05", "2025-06-18", "nonsense"} {
+		d := send(t, s, `{"jsonrpc":"2.0","id":1,"method":"initialize",`+
+			`"params":{"protocolVersion":"`+version+`","capabilities":{}}}`)
+		if d.Error != nil || d.Result["protocolVersion"] != Legacy {
+			t.Errorf("%s: got %+v, want %s offered", version, d, Legacy)
+		}
 	}
 }
 

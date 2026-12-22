@@ -404,21 +404,26 @@ yalnız `tools/list`'te, `ping` iki dönemde de yanıtlanıyor, stdio'da
 sırayla yanıtlanıyor; iptali görmek taşımanın eşzamanlılık modelini
 değiştirir). Karar çıkmazsa o kutu açık kalır, faz onsuz kapanır.
 `instructions` metnini kullanıcı okur ve onaylar.
-- [ ] Denetim tablosu: 2026-07-28 değişiklik kaydındaki her MUST satırı için
+- [x] Denetim tablosu: 2026-07-28 değişiklik kaydındaki her MUST satırı için
       "var / yok / uygulanmaz" ve testin adı; `docs/mcp.md`'ye
-- [ ] `server/discover` sonucunda `ttlMs` / `cacheScope` (şema sayfasından
+- [x] `server/discover` sonucunda `ttlMs` / `cacheScope` (şema sayfasından
       okunduktan sonra)
-- [ ] Modern dönemde `ping`: kaldırılmış bir yöntemse yanıt ne olmalı,
+- [x] Modern dönemde `ping`: kaldırılmış bir yöntemse yanıt ne olmalı,
       sayfadan okunup karara bağlanır
-- [ ] `instructions`: iki dönemde de; uzunluğu testle sınırlı, ilk cümlede
+- [x] `instructions`: iki dönemde de; uzunluğu testle sınırlı, ilk cümlede
       "ne zaman başvurulur"
-- [ ] Araç açıklamalarının ilk kelimeleri araç aramasına göre gözden
+- [x] Araç açıklamalarının ilk kelimeleri araç aramasına göre gözden
       geçirilir; `propose_note` metni yalnız `evomem review` diyor, paneli de
       söylemeli (ADR-0042)
 - [ ] (Karar çıkarsa) stdio'da `notifications/cancelled`: istek başına
       context, iptal edilen sorgu yanıt yazmaz
-- [ ] Eski istemci 2025-11-25'ten eski bir sürüm önerirse verilen yanıtın
+- [x] Eski istemci 2025-11-25'ten eski bir sürüm önerirse verilen yanıtın
       sürüm sayfasıyla uyumu
+
+Sapma (2026-12-22, ADR-0051): tablodaki iki "yok" satırının (stdio iptali,
+hız sınırı) testi yok, çünkü davranış yok. Eksik `MCP-Protocol-Version`
+başlığının hata kodu belgeyle uyuşmuyor (-32022, belgede -32020); ADR-0041
+§3'ün kaydı olduğu için değiştirilmedi, karar bekliyor.
 
 Kabul: denetim tablosundaki her satırın bir testi var; `instructions` iki
 dönemde de dönüyor; karar çıktıysa iptal edilen yavaş sorgunun yanıt

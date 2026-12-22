@@ -29,6 +29,12 @@ notes, it changes nothing a note says, and deleting it undoes it
 | `list_projects` | none | every project with notes, a count, and when the newest was written |
 | `propose_note` | `project_id`, `content`, and optionally `reason`, `tainted` | a proposal id, and `"remembered": false` |
 
+### When a model is told to look
+
+`server/discover` and `initialize` both carry `instructions`: a few sentences
+saying what this memory is and when to search it, for a client that shows a
+model only the tools' names. The text is in `core/mcp/instructions.go`.
+
 ### Clusters
 
 | Tool | Arguments | Returns |
@@ -217,6 +223,40 @@ curl -s http://127.0.0.1:8787/mcp \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{$M}}"
 ```
 
+- A request missing a required `_meta` field is 400, code -32602
+  ([ADR-0051](adr/0051-the-server-says-when-to-use-it.md)). A method that does
+  not exist is 404, code -32601.
+
+## Conformance to 2026-07-28
+
+What the revision's changelog and the pages it changed require of a server
+with tools and nothing else, read on 2026-12-22. Requirements on clients, and
+on resources, prompts, subscriptions, extensions and OAuth, which this server
+does not offer, are left out.
+
+| Requirement | Here | Held by |
+| - | - | - |
+| No session; nothing inferred from an earlier request | yes | `TestModernRequestNeedsProtocolVersion`, `TestHTTPServesALegacyClientWithoutASession` |
+| `server/discover` is implemented | yes | `TestDiscover` |
+| `ttlMs` ≥ 0 and `cacheScope` on `server/discover` | yes | `TestDiscoverCarriesCachingHints` |
+| `ttlMs` and `cacheScope` on `tools/list` | yes | `TestListTools` |
+| Every result carries `resultType` | yes | `TestModernResultCarriesResultTypeAndServerInfo` |
+| An unsupported version is -32022 with the supported list, 400 over HTTP | yes | `TestUnsupportedProtocolVersion`, `TestHTTPRefusesAVersionItDoesNotSpeak` |
+| A missing required `_meta` field is -32602, 400 over HTTP | yes | `TestModernRequestNeedsClientCapabilities`, `TestHTTPRefusesARequestMissingRequiredMeta` |
+| `ping` is gone | yes; answered in the legacy era only | `TestPingIsAnsweredInTheLegacyEraOnly`, `TestHTTPHasNoModernPing` |
+| A notification is not answered; 202 over HTTP | yes | `TestNotificationsAreNotAnswered`, `TestHTTPAcknowledgesANotificationWithNoBody` |
+| One message per line on stdout, and nothing else there | yes | `TestOneMessagePerLine` |
+| An unknown method is 404 with -32601 over HTTP | yes | `TestHTTPSaysWhenAMethodDoesNotExist` |
+| Headers that disagree with the body are 400 with -32020; encoded values are decoded first | yes | `TestHTTPRefusesHeadersThatDisagreeWithTheBody`, `TestHTTPDecodesAnEncodedName` |
+| A missing `MCP-Protocol-Version` header is 400 with -32020 | **partly**: 400, but -32022 (ADR-0041 §3) | `TestHTTPRefusesAVersionItDoesNotSpeak` |
+| A bad `Origin` is 403 | yes | `TestMCPRefusesAnOriginItWasNotToldAbout` |
+| A client that disconnects has cancelled its request | yes | `TestHTTPRunsTheToolOnTheRequestsContext` |
+| Over stdio, no message is sent for a cancelled request | **no** (ADR-0040) | — |
+| Tool calls are rate limited | **no** | — |
+| `inputSchema` is a JSON Schema object | yes | `TestListTools` |
+| 2025-11-25: a handshake asking for another version is offered one spoken here | yes | `TestAnOlderHandshakeIsOfferedTheLegacyRevision` |
+| `x-mcp-header`, `outputSchema`, multi round-trip requests | not used | — |
+
 ## Testing it from a terminal
 
 The protocol is newline-delimited JSON, so a pipe is enough. Every modern
@@ -268,7 +308,7 @@ or search by words, which is what it does with the variable unset.
 
 ## Proposing
 
-`propose_note` is the only tool that writes, and what it writes is not memory.
+`propose_note` is the only tool that writes text, and what it writes is not memory.
 A proposal goes into its own table: it cannot be searched, cannot be read back
 by `get_note`, does not appear in `get_project_context`, and is never pushed to
 the PostgreSQL mirror. The only path into `notes` is a person deciding, in a

@@ -1,6 +1,6 @@
 # ADR-0041: MCP over HTTP, behind a device token
 
-**Status:** accepted · **Date:** 2026-12-06 · **Amends:** ADR-0007, ADR-0010,
+**Status:** accepted, amended by [ADR-0051](0051-the-server-says-when-to-use-it.md) · **Date:** 2026-12-06 · **Amends:** ADR-0007, ADR-0010,
 ADR-0030, ADR-0040
 
 ## Context
@@ -130,6 +130,9 @@ as untrusted; they are a description, not a control.
 - **A JSON-RPC error that is not one of the four the specification names is
   answered 200 with the error in the body.** The specification names no
   status for it. Unverified against a real client.
+
+  > **Amended 2026-12-22.** It names a fifth: a request missing a required
+  > `_meta` field is 400. See ADR-0051 §3.
 - **ADR-0030's first reason no longer holds as written.** It said a sign-in
   on HTTP would leave MCP's door open because MCP does not go through HTTP.
   Now one of MCP's two doors does, and that door has the token. The stdio

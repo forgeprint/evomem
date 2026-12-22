@@ -178,6 +178,38 @@ func TestHTTPSaysWhenAMethodDoesNotExist(t *testing.T) {
 	}
 }
 
+// A request missing a required _meta field is malformed, and the revision
+// names its status: 400 with -32602. Any other -32602, such as a tool that
+// does not exist, has no status named and stays 200 (ADR-0041).
+func TestHTTPRefusesARequestMissingRequiredMeta(t *testing.T) {
+	s, _ := newTestServer(t)
+
+	w := post(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{`+
+		`"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`, modernHeaders("tools/list"))
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("no clientCapabilities: %d, want 400", w.Code)
+	}
+	if d := reply(t, w); d.Error == nil || d.Error.Code != codeInvalidParams {
+		t.Errorf("no clientCapabilities: %s, want %d", w.Body, codeInvalidParams)
+	}
+
+	h := modernHeaders("tools/call")
+	h["Mcp-Name"] = "nope"
+	w = post(t, s, modernBody(2, "tools/call", `"name":"nope","arguments":{}`), h)
+	if w.Code != http.StatusOK {
+		t.Errorf("an unknown tool: %d, want 200", w.Code)
+	}
+}
+
+// ping is gone from 2026-07-28, so over HTTP it is a method that does not
+// exist: 404.
+func TestHTTPHasNoModernPing(t *testing.T) {
+	s, _ := newTestServer(t)
+	if w := post(t, s, modernBody(1, "ping", ""), modernHeaders("ping")); w.Code != http.StatusNotFound {
+		t.Errorf("%d, want 404", w.Code)
+	}
+}
+
 func TestHTTPRefusesWhatIsNotOneRequest(t *testing.T) {
 	s, _ := newTestServer(t)
 	for name, body := range map[string]string{
