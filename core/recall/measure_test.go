@@ -108,6 +108,10 @@ type tally struct {
 	mrrWords, mrrBoth       float64
 	hitsWords, hitsBoth     int
 	meaningOnly             int // of hitsBoth, found by meaning alone (ADR-0046)
+
+	// How many queries came back with anything at all. For an absent
+	// topic that is a leak; for an answerable one its absence is a miss.
+	answeredWords, answeredBoth int
 }
 
 // TestMeasureRecall compares full text with the hybrid on the fixture. The
@@ -138,6 +142,7 @@ func TestMeasureRecall(t *testing.T) {
 	// Everything below that needs a model is left out when there is none.
 	var (
 		client  *embed.Client
+		asked   *onceEach
 		both    *Searcher
 		vectors []database.Embedding
 		prefix  string
@@ -167,7 +172,8 @@ func TestMeasureRecall(t *testing.T) {
 				t.Fatalf("EVOMEM_MEASURE_MIN_SIMILARITY: %v", err)
 			}
 		}
-		both = New(db, client, nil)
+		asked = &onceEach{Embedder: client, answers: map[string][]float32{}}
+		both = New(db, asked, nil)
 		both.MinSimilarity = floor
 		if vectors, err = db.Embeddings(ctx, client.Model(), database.EmbeddingScope{ProjectID: "fixture"}); err != nil {
 			t.Fatal(err)
@@ -190,6 +196,7 @@ func TestMeasureRecall(t *testing.T) {
 		rows[kind] = &tally{}
 	}
 	var wantSims, otherSims, absentSims []float64
+	var judged []judgement
 
 	for _, q := range f.Queries {
 		kind := kindOf(q.Kind, q.Want)
@@ -201,7 +208,7 @@ func TestMeasureRecall(t *testing.T) {
 		// sit in.
 		bestWant, bestOther := math.NaN(), math.NaN()
 		if client != nil {
-			qv, err := client.Query(ctx, q.Text)
+			qv, err := asked.Query(ctx, q.Text)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -228,11 +235,14 @@ func TestMeasureRecall(t *testing.T) {
 		if len(q.Want) == 0 {
 			hw, _ := hits(t, words, q.Text, k)
 			row.hitsWords += hw
+			row.answeredWords += min(hw, 1)
 			hybrid := "-"
 			if both != nil {
 				absentSims = append(absentSims, bestOther)
 				hb, mo := hits(t, both, q.Text, k)
 				row.hitsBoth += hb
+				row.answeredBoth += min(hb, 1)
+				judged = append(judged, judge(t, both, q.Text, nil, keyOf, k))
 				row.meaningOnly += mo
 				hybrid = fmt.Sprintf("%d hits", hb)
 			}
@@ -244,12 +254,17 @@ func TestMeasureRecall(t *testing.T) {
 		rw, mw := score(t, words, q.Text, q.Want, keyOf, k)
 		row.recallWords += rw
 		row.mrrWords += mw
+		found, _ := hits(t, words, q.Text, k)
+		row.answeredWords += min(found, 1)
 		hybrid := "-"
 		if both != nil {
 			otherSims = append(otherSims, bestOther)
 			rb, mb := score(t, both, q.Text, q.Want, keyOf, k)
 			row.recallBoth += rb
 			row.mrrBoth += mb
+			found, _ := hits(t, both, q.Text, k)
+			row.answeredBoth += min(found, 1)
+			judged = append(judged, judge(t, both, q.Text, q.Want, keyOf, k))
 			hybrid = fmt.Sprintf("%4.2f/%4.2f", rb, mb)
 		}
 		fmt.Fprintf(&report, "%-40s %-18s %4.2f/%4.2f   %-11s %s %s %s\n",
@@ -281,6 +296,42 @@ func TestMeasureRecall(t *testing.T) {
 			fmt.Sprintf("recall %.3f  MRR %.3f", row.recallWords/n, row.mrrWords/n), hybrid)
 	}
 
+	fmt.Fprintf(&report, "\nanswered or not, top %d\n", k)
+	fmt.Fprintf(&report, "%-20s %3s  %-34s %s\n", "kind", "n", "words", "hybrid")
+	for _, kind := range kinds {
+		row := rows[kind]
+		if row.queries == 0 {
+			continue
+		}
+		line := func(answered, returned int) string {
+			if isAbsent(kind) {
+				return fmt.Sprintf("leaked %d (%.0f%%), %.1f notes each", answered,
+					percent(answered, row.queries), float64(returned)/float64(row.queries))
+			}
+			empty := row.queries - answered
+			return fmt.Sprintf("empty %d (%.0f%%)", empty, percent(empty, row.queries))
+		}
+		hybrid := "-"
+		if both != nil {
+			hybrid = line(row.answeredBoth, row.hitsBoth)
+		}
+		fmt.Fprintf(&report, "%-20s %3d  %-34s %s\n", kind, row.queries, line(row.answeredWords, row.hitsWords), hybrid)
+	}
+
+	if both != nil {
+		// What a cutoff on notes found by meaning alone would buy and
+		// cost, applied to what the search returned. A note that shares
+		// words is never cut. It starts at the floor the run used: below
+		// it there is nothing to see.
+		fmt.Fprintf(&report, "\ncutoff on meaning-only hits (hybrid)\n")
+		fmt.Fprintf(&report, "%-8s %-8s %-8s %s\n", "cutoff", "recall", "leaked", "empty")
+		for cutoff := floor; cutoff < 0.8; cutoff += 0.05 {
+			recall, leaked, empty := atCutoff(judged, cutoff)
+			fmt.Fprintf(&report, "%-8.2f %-8.3f %-8s %s\n", cutoff, recall,
+				fmt.Sprintf("%.0f%%", 100*leaked), fmt.Sprintf("%.0f%%", 100*empty))
+		}
+	}
+
 	if client != nil {
 		fmt.Fprintf(&report, "\nquery to note similarity\n")
 		fmt.Fprintf(&report, "  to a wanted note           %s\n", spread(wantSims))
@@ -305,6 +356,123 @@ func TestMeasureRecall(t *testing.T) {
 	}
 
 	t.Log("\n" + report.String())
+}
+
+// onceEach asks the model about a query once and remembers the answer. The
+// report searches for each query several times, and a search whose model call
+// times out falls back to words without failing, which on a slow machine
+// would be measured as if the model had answered.
+type onceEach struct {
+	Embedder
+	answers map[string][]float32
+}
+
+func (o *onceEach) Query(ctx context.Context, text string) ([]float32, error) {
+	if v, ok := o.answers[text]; ok {
+		return v, nil
+	}
+	v, err := o.Embedder.Query(ctx, text)
+	if err == nil {
+		o.answers[text] = v
+	}
+	return v, err
+}
+
+// judgement is what one search returned, in the terms a cutoff needs.
+type judgement struct {
+	wanted int
+	hits   []judgedHit
+}
+
+type judgedHit struct {
+	wanted bool
+
+	// similarity is set for a hit found by meaning alone, and +Inf for one
+	// that shares words, which no cutoff on meaning removes.
+	similarity float64
+}
+
+func judge(t *testing.T, s *Searcher, text string, want []string, keyOf map[string]string, k int) judgement {
+	t.Helper()
+	found, err := s.Search(context.Background(), database.SearchQuery{Text: text, ProjectID: "fixture", Limit: k})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := map[string]bool{}
+	for _, w := range want {
+		wanted[w] = true
+	}
+	j := judgement{wanted: len(want)}
+	for _, h := range found {
+		hit := judgedHit{wanted: wanted[keyOf[h.Note.ID]], similarity: math.Inf(1)}
+		if h.MeaningOnly {
+			hit.similarity = h.Similarity
+		}
+		j.hits = append(j.hits, hit)
+	}
+	return j
+}
+
+// atCutoff drops the hits under the cutoff and says what is left: the mean
+// recall of answerable queries, the share of absent-topic queries that still
+// return something, and the share of answerable ones that return nothing.
+func atCutoff(judged []judgement, cutoff float64) (recall, leaked, empty float64) {
+	var answerable, absent float64
+	for _, j := range judged {
+		kept, found := 0, 0
+		for _, h := range j.hits {
+			if h.similarity < cutoff {
+				continue
+			}
+			kept++
+			if h.wanted {
+				found++
+			}
+		}
+		if j.wanted == 0 {
+			absent++
+			leaked += float64(min(kept, 1))
+			continue
+		}
+		answerable++
+		recall += float64(found) / float64(j.wanted)
+		empty += float64(1 - min(kept, 1))
+	}
+	if answerable > 0 {
+		recall, empty = recall/answerable, empty/answerable
+	}
+	if absent > 0 {
+		leaked /= absent
+	}
+	return recall, leaked, empty
+}
+
+func percent(part, whole int) float64 { return 100 * float64(part) / float64(whole) }
+
+// The arithmetic is checked on every run, without a model.
+func TestAtCutoff(t *testing.T) {
+	byWords := math.Inf(1)
+	judged := []judgement{
+		{wanted: 2, hits: []judgedHit{{true, byWords}, {true, 0.40}, {false, 0.30}}},
+		{wanted: 1, hits: []judgedHit{{true, 0.50}}},
+		{wanted: 0, hits: []judgedHit{{false, 0.35}}},
+		{wanted: 0},
+	}
+	for _, c := range []struct{ cutoff, recall, leaked, empty float64 }{
+		{0.25, 1, 0.5, 0},
+		{0.40, 1, 0, 0},
+		{0.45, 0.75, 0, 0},
+		{0.60, 0.25, 0, 0.5},
+	} {
+		recall, leaked, empty := atCutoff(judged, c.cutoff)
+		if recall != c.recall || leaked != c.leaked || empty != c.empty {
+			t.Errorf("at %.2f: recall %v leaked %v empty %v, want %v %v %v",
+				c.cutoff, recall, leaked, empty, c.recall, c.leaked, c.empty)
+		}
+	}
+	if r, l, e := atCutoff(nil, 0.5); r != 0 || l != 0 || e != 0 {
+		t.Errorf("nothing judged gave %v %v %v", r, l, e)
+	}
 }
 
 // similarity prints a cosine, or a dash when there was no model to take one.

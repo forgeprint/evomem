@@ -475,7 +475,7 @@ ayrı iş olur.
 - [ ] Gerçek depodan altın küme: not başına 2–3 sorgu (aynı kelime, ortak
       kelimesiz, çapraz dil) ve iki katmanlı yok-konu; taslağı model yazar,
       **[SEN]** tek oturumda doğrular
-- [ ] Rapor satırları: katman başına sızıntı oranı, yok-konu sorgusunda
+- [x] Rapor satırları: katman başına sızıntı oranı, yok-konu sorgusunda
       ortalama sonuç sayısı, boş kalan yanıtlanabilir sorgu oranı, kesim
       noktası kayarken recall ile sızıntı eğrisi
 - [ ] Çekim çiftleri (mastar ↔ geçmiş/edilgen) ve çeviri tekrarı çiftleri;

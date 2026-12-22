@@ -35,7 +35,7 @@ iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 | 14 MCP uyum denetimi, `instructions` | kod işleri tamam (ADR-0051); stdio iptali karar bekliyor (ADR-0040) |
 | 15 Köken regresyonu ve miras | testler tamam; miras, istem işareti ve zehirleme düzeneği karar bekliyor (ADR-0009) |
-| 16 Geri çağırma ölçümü | başlamadı; karar istemez |
+| 16 Geri çağırma ölçümü | rapor satırları tamam; gerçek depo kümesi, çekim/çeviri çiftleri ve deneyler açık |
 | 17 Türkçe normalleştirme | başlamadı; Faz 16'nın testine ve ADR-0003 kararına bağlı |
 | 18 Düzeltme geçmişi, "yerini alır" | başlamadı; önce karar (ADR-0012/0019/0020, ADR-0013/0042) |
 | 19 Notlar MCP kaynağı olarak | başlamadı; önce yeni ADR |
