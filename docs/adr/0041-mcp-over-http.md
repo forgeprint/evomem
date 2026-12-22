@@ -79,6 +79,9 @@ it, because HTTP here has no session to remember anything in:
 | `MCP-Protocol-Version: 2025-11-25` | legacy, without `_meta` |
 | any other version, or none | 400, `UnsupportedProtocolVersionError` with the supported list |
 
+> **Amended 2026-12-22.** None is 400 with `HeaderMismatch`, -32020. See
+> ADR-0051 §4.
+
 A legacy client gets no session id, which its revision allows. So the one
 piece of state stdio keeps — that `initialize` was seen — does not exist on
 this transport.

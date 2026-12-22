@@ -5210,3 +5210,32 @@ vardı).
 `instructions`'ın bir istemcide modele gerçekten gösterildiği ve hafızaya
 başvurmayı artırdığı ölçülmedi. Modern dönemde hâlâ `ping` gönderen bir
 istemci olup olmadığına bakılmadı.
+
+---
+
+## 2026-12-22 — Eksik başlığın kodu; Faz 15'in testleri
+
+**Eksik `MCP-Protocol-Version` başlığı artık -32020** (kullanıcı onayladı,
+ADR-0051 §4). Durum kodu aynı, 400. Bilinmeyen bir sürüm hâlâ -32022.
+
+**Faz 15'in karar istemeyen üç kutusu**, `cmd/evomem/provenance_test.go`:
+
+- `waysIn`: her giriş yolu bir satır; `tainted` ve köken denetleniyor. Çekme
+  bağlayıcıları `connect.Pullers()`'tan okunuyor, yeni bağlayıcı kendiliğinden
+  girer.
+- `TestEverySourceHasAWayIn`: `SourceType` sabitlerini kaynak koddan okuyor;
+  satırı olmayan yeni kaynak testi düşürür. ADR-0009'un "gözden geçirme
+  maddesi" dediği şeyin otomatik hâli. Sınırı: var olan bir `SourceType`'ı
+  kullanan ikinci bir adaptörü görmez.
+- İşaretin çıkışı: dört okuma aracı, dışa/içe aktarma, sync (itme, çekme,
+  geri yükleme), telefonun okuduğu uç, `endorse`.
+
+**Mutasyonla doğrulandı**, ağacın kopyalarında: dört `MarkTainted` satırının
+her biri silindi, küme aracının uyarısı kapatıldı, satırsız bir kaynak
+eklendi. Altısının altısı da en az bir testi düşürdü.
+
+`withStore` artık `EVOMEM_STORE_DSN`'i de boşaltıyor: kabuğunda o değişken
+tanımlı bir geliştiricinin testleri gerçek PostgreSQL'e yazardı.
+
+**Bulunan, değiştirilmeyen:** `PUT /notes/{id}` metadata'yı bütünüyle
+değiştiriyor, `tainted`'ı içermeyen gövde işareti siler. `durum.md`'de.

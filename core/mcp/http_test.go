@@ -104,11 +104,8 @@ func TestHTTPHasNoStreamAndNoSessionToEnd(t *testing.T) {
 
 func TestHTTPRefusesAVersionItDoesNotSpeak(t *testing.T) {
 	s, _ := newTestServer(t)
-	for name, version := range map[string]string{"none": "", "unknown": "2024-11-05"} {
-		h := map[string]string{"Mcp-Method": "tools/list"}
-		if version != "" {
-			h["MCP-Protocol-Version"] = version
-		}
+	for name, version := range map[string]string{"older": "2024-11-05", "newer": "2099-01-01"} {
+		h := map[string]string{"MCP-Protocol-Version": version, "Mcp-Method": "tools/list"}
 		w := post(t, s, modernBody(1, "tools/list", ""), h)
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", name, w.Code)
@@ -122,6 +119,19 @@ func TestHTTPRefusesAVersionItDoesNotSpeak(t *testing.T) {
 		if supported, _ := d.Error.Data["supported"].([]any); len(supported) != len(Supported) {
 			t.Errorf("%s: supported is %v", name, d.Error.Data["supported"])
 		}
+	}
+}
+
+// No header at all is a missing required header, which the revision puts under
+// HeaderMismatch rather than under an unsupported version (ADR-0051 §4).
+func TestHTTPRefusesARequestWithNoVersionHeader(t *testing.T) {
+	s, _ := newTestServer(t)
+	w := post(t, s, modernBody(1, "tools/list", ""), map[string]string{"Mcp-Method": "tools/list"})
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("%d, want 400", w.Code)
+	}
+	if d := reply(t, w); d.Error == nil || d.Error.Code != codeHeaderMismatch {
+		t.Errorf("%s, want code %d", w.Body, codeHeaderMismatch)
 	}
 }
 

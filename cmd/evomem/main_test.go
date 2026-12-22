@@ -13,6 +13,8 @@ import (
 func withStore(t *testing.T) {
 	t.Helper()
 	t.Setenv("EVOMEM_DB", filepath.Join(t.TempDir(), "evomem.db"))
+	// It wins over EVOMEM_DB, and a developer's shell may have it set.
+	t.Setenv(storeDSNEnv, "")
 }
 
 func exec(t *testing.T, stdin string, args ...string) string {

@@ -1,7 +1,7 @@
 # ADR-0051: the server says when to use it, and ping belongs to the legacy era
 
 **Status:** accepted · **Date:** 2026-12-22 · **Amends:** ADR-0041 (one HTTP
-status)
+status, one error code)
 
 ## Context
 
@@ -40,6 +40,14 @@ field gets -32602 and "on HTTP, the response status MUST be 400"
 Any other -32602, such as a tool that does not exist, still has no status
 named and stays 200.
 
+### 4. A missing `MCP-Protocol-Version` header is -32020
+
+ADR-0041 §3 answered it 400 with -32022, `UnsupportedProtocolVersion`. The
+revision's "Server Validation" section lists a missing required header under
+`HeaderMismatch`, -32020. The status was right and the code was not. The user
+approved following the specification on 2026-12-22. The message still names the
+versions spoken here. A version that is present and unknown stays -32022.
+
 ## Costs
 
 - **A modern client that still sends `ping` now gets an error.** Whether any
@@ -53,11 +61,6 @@ named and stays 200.
 
 ## Not decided here
 
-- **A missing `MCP-Protocol-Version` header.** ADR-0041 §3 answers it 400
-  with -32022. The revision's "Server Validation" section lists a missing
-  required header under `HeaderMismatch`, -32020. The status is the same and
-  the code is not. ADR-0041's table is a recorded decision, so it stands
-  until the user changes it.
 - **`notifications/cancelled` over stdio.** Seeing one means reading while a
   request runs, which changes ADR-0040.
 - **Rate limiting tool calls.** The revision asks it of every server; this

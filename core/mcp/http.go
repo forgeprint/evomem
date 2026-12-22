@@ -112,9 +112,14 @@ func placeInEra(c *call, h http.Header, req request) *rpcError {
 	case version == Modern:
 		return checkModernHeaders(h, req)
 
+	case version == "":
+		// A required header that is missing, which has its own code
+		// (ADR-0051 §4). It names the versions spoken here all the same:
+		// a client too old to know the header has only this to go on.
+		return errf(codeHeaderMismatch, "%s is required; this server speaks %s",
+			headerProtocolVersion, strings.Join(Supported, " and "))
+
 	default:
-		// No header and no handshake: a client older than either
-		// revision here, which this server does not speak.
 		return &rpcError{
 			Code:    codeUnsupportedProtocolVersion,
 			Message: "Unsupported protocol version",

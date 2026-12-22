@@ -204,8 +204,8 @@ the webhooks' tunnel.
 
 - Both protocol eras, with no session. A request is placed in an era by its
   `MCP-Protocol-Version` header, or by being `initialize`; nothing is
-  remembered between requests. A request with neither is a 400 that lists
-  the versions spoken here.
+  remembered between requests. A request with neither is a 400, code
+  -32020, that names the versions spoken here.
 - On 2026-07-28 the `Mcp-Method` and `Mcp-Name` headers have to match the
   body, and `_meta`'s version has to match the header; otherwise 400, code
   -32020.
@@ -248,7 +248,7 @@ does not offer, are left out.
 | One message per line on stdout, and nothing else there | yes | `TestOneMessagePerLine` |
 | An unknown method is 404 with -32601 over HTTP | yes | `TestHTTPSaysWhenAMethodDoesNotExist` |
 | Headers that disagree with the body are 400 with -32020; encoded values are decoded first | yes | `TestHTTPRefusesHeadersThatDisagreeWithTheBody`, `TestHTTPDecodesAnEncodedName` |
-| A missing `MCP-Protocol-Version` header is 400 with -32020 | **partly**: 400, but -32022 (ADR-0041 §3) | `TestHTTPRefusesAVersionItDoesNotSpeak` |
+| A missing `MCP-Protocol-Version` header is 400 with -32020 | yes | `TestHTTPRefusesARequestWithNoVersionHeader` |
 | A bad `Origin` is 403 | yes | `TestMCPRefusesAnOriginItWasNotToldAbout` |
 | A client that disconnects has cancelled its request | yes | `TestHTTPRunsTheToolOnTheRequestsContext` |
 | Over stdio, no message is sent for a cancelled request | **no** (ADR-0040) | — |
