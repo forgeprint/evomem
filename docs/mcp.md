@@ -58,22 +58,63 @@ fits comes whole, with none of these
 
 ## Configuring a client
 
-### Build the binary first
+### Give the client a binary that stays put
+
+A client runs whatever is at the path it was given, every time it starts. So
+the path has to be somewhere nothing else cleans up. Install the release:
 
 ```sh
-go build -o dist/evomem ./cmd/evomem
+sh scripts/install.sh            # into ~/.local/bin, checked against SHA256SUMS
 ```
 
-**`dist/` is gitignored**, so a fresh checkout has no binary and a client
-configured to run one fails before it says anything useful:
+or build from source and copy the result out of the tree:
+
+```sh
+./scripts/build.sh
+install -m 755 dist/evomem ~/.local/bin/evomem
+```
+
+**Do not register `dist/evomem` itself.** `dist/` is gitignored, so a fresh
+checkout has no binary, and `scripts/release.sh` runs `rm -rf dist`, so
+cutting a release deletes the one that was there. Either way the client fails
+before it says anything useful:
 
 ```text
 evomem (ENOENT): no such file or directory, posix_spawn '…/dist/evomem'
 ```
 
-That is not the server refusing; it is the file not being there. Build it
-again after a clean checkout, and after pulling changes you want the client to
-see — the client runs the binary on disk, not the source.
+That is not the server refusing; it is the file not being there.
+
+An installed binary does not update itself. After a release you want the
+client to see, run `install.sh` again — the client runs the binary on disk,
+not the source.
+
+### When it starts and the connection closes
+
+```text
+evomem (CONNECTION_CLOSED): Connection closed
+```
+
+The binary ran and exited before the handshake, which means it could not open
+its store. The client shows nothing more; the reason is on stderr, and running
+the registered command by hand prints it:
+
+```sh
+EVOMEM_STORE_DSN='…' ~/.local/bin/evomem mcp </dev/null
+```
+
+A `password authentication failed` there does not have to mean the password is
+wrong. If the port in the DSN is published by some other project's PostgreSQL
+— because this stack's `db` container lost the port to it and is down — the
+server is authenticating against a database that has never heard of it. Check
+who holds the port before changing the secret:
+
+```sh
+docker ps --format '{{.Names}}\t{{.Ports}}' | grep 5432
+```
+
+`POSTGRES_PORT` in `.env` moves this stack's database to a free port; the DSN
+in the client's registration has to move with it.
 
 ### Pointing it at the right store
 

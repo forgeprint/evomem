@@ -4,7 +4,7 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-14 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
+Son güncelleme: 2026-12-22 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
 (2026-12-14: #42–#47 birleşti). **Faz 14–25 sıralandı** (2026-12-14);
@@ -87,6 +87,15 @@ docker compose run --rm sync
 Web <http://localhost:8080>, sunucu <http://localhost:8787>, PostgreSQL
 `127.0.0.1:5432`. Ayrıntı `docs/docker.md`'de.
 
+**Bu makinede portlar farklı** (2026-12-22): 5432 ve 8787'yi başka projeler
+tutuyor. `.env` bu yüzden `POSTGRES_PORT=5433` ve `EVOMEM_PORT=8788` diyor;
+MCP kaydının DSN'i de 5433'te. Beş konteynerin beşi ayakta (hepsi
+`restart: unless-stopped`). Önceki hâlin dökümü `~/.evomem/backups/` altında.
+
+**MCP kaydı `dist/evomem`'i göstermemeli.** `scripts/release.sh` `dist/`'i
+siler; kayıt `~/.local/bin/evomem`'de (`scripts/install.sh` oraya kurar) ve
+yeni sürümden sonra `install.sh` tekrar çalıştırılır.
+
 **MCP'yi aynı hafızaya bağlamayı unutma.** `evomem mcp` de her komut gibi depo
 seçiyor: `EVOMEM_STORE_DSN` varsa PostgreSQL, yoksa `~/.evomem/evomem.db`.
 Ortamı boş bir MCP yapılandırması dizüstünün dosyasını okur ve ajan **boş** bir
@@ -136,6 +145,8 @@ onu Claude'a bağlayan MCP özellikleri var. Sökülmeden yerine konamayacak hi�
    metinleri ekranda oku.
 9. **GitHub bağlayıcısını gerçek token'la dene**; Apple Notes kısayolunu
    cihazda kur (`docs/api.md`).
+10. **Web uygulamasında sunucu adresini güncelle.** Tarayıcıda `:8787` kayıtlıysa
+   `http://127.0.0.1:8788` olmalı; 8787 bu makinede başka bir projede.
 
 ## Sırada — kod
 

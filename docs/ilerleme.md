@@ -5081,3 +5081,88 @@ birleştirildi (a762707); #47 main'e taşındı.
 
 - Flutter sabitinin yükseltilmesi; o olmadan very_good_analysis 11.1.0
   geçmez.
+
+---
+
+## 2026-12-22 — MCP bağlanmıyordu: iki ayrı arıza (ortam onarımı)
+
+Depoda kod değişmedi; bu makinenin ortamı onarıldı. Üst üste binmiş iki
+arıza vardı ve birincisi ikincisini gizliyordu.
+
+**1. `ENOENT … dist/evomem`.** `scripts/release.sh` her çalıştığında
+`rm -rf dist` yapıyor. 13 Aralık'ta v0.2.0 kesilince MCP kaydının gösterdiği
+`dist/evomem` de silindi; yerinde yalnızca sürümlü dosyalar kaldı.
+`docs/mcp.md` tam da bu yolu derleyip kaydetmeyi öneriyor ve ENOENT'i "temiz
+checkout" diye açıklıyor; sürüm kesmenin de aynı sonucu verdiğini söylemiyor.
+
+**2. `CONNECTION_CLOSED`.** İkili geri derlenince asıl sebep göründü:
+kayıttaki `EVOMEM_STORE_DSN` `127.0.0.1:5432`'yi gösteriyor, o portu ise
+`charactly-postgres-1` yayınlıyor. `evomem mcp` başka bir
+projenin veritabanına `evomem` kullanıcısıyla gidiyor, `28P01` alıyor ve
+handshake'ten önce çıkıyordu. `evomem-db-1` 18 Ekim'den beri kapalıydı; son
+açılış denemesinin hatası `Bind for 127.0.0.1:5432 failed: port is already
+allocated`; port o gün de doluydu. Yani PostgreSQL deposu iki aydır
+çevrimdışıydı.
+
+Aynı çakışma sunucuda da vardı: 8787'yi bu makinede başka bir proje tutuyor.
+
+### Yapılanlar (hepsi bu makinede, depo dışında)
+
+- `.env`: `POSTGRES_PORT` 5432 → **5433**, `EVOMEM_PORT` 8787 → **8788**.
+  Portları tutan diğer projelerin süreçlerine dokunulmadı (CLAUDE.md §1
+  yalıtım kuralı).
+- **Önce yedek:** yeni ikili depoya iki aydır dokunmamıştı ve bağlanınca
+  şemayı 6'dan 8'e taşıyacaktı. `pg_dump` ile `~/.evomem/backups/` altına
+  döküm alındı. Taşıma sonrası 11 notun 11'i yerinde.
+- `docker compose up -d --build` ile `db`, `server`, `web`, ardından
+  `embedder` ve `whisper`. `server` ve `web` imajları yeniden derlendi; iki
+  aylık sunucu imajının şema 8'i açamayacağı varsayıldı, denenmedi.
+- MCP kaydı: DSN portu 5433, komut **`~/.local/bin/evomem`**. Kullanıcı
+  `scripts/install.sh v0.2.0` ile yayımlanan, sağlama toplamı doğrulanan
+  ikiliyi kurdu. `claude mcp list` → `✔ Connected`.
+
+### Doğrulama
+
+`db` sağlıklı (5433), `server` `/healthz` 200 (8788), `web` `/` 200 (8080).
+MCP `initialize` + `list_projects` yeni portta: `default 11 note(s)`; aynı
+çağrı oturum yeniden başlatılmadan gerçek istemciden (`mcp__evomem__
+list_projects`) de 11 not döndürdü. Embedder kalkınca sunucu kendi
+toparladı: `embed: 11 embedded, 0 refused`. Eski uçları (`:5432/evomem`,
+`:8787`, `dist/evomem`) kullanan başka yapılandırma yok: LaunchAgents ve
+Claude yapılandırmaları tarandı, kurulu evomem plist'i de yok.
+
+### Öğrenilenler
+
+- **`dist/` bir kurulum yeri değil.** Sürüm betiği onu siler. Kalıcı kayıt
+  `~/.local/bin/evomem`'i göstermeli; bu da kendiliğinden güncellenmez, yeni
+  sürümden sonra `install.sh` tekrar çalıştırılır.
+- **Yerel derleme ≠ yayımlanan ikili.** `dist/`'teki 13 Aralık tarihli
+  `evomem-v0.2.0-darwin-arm64`'ün sağlama toplamı GitHub'daki yayınla
+  eşleşmiyor. Sebebi doğrulanmadı (tahmin: yayın CI'da ayrıca derlendi).
+  Etiketten bu yana Go kodu ve şema sürümü değişmedi, ama "sürüm ikilisi"
+  denecekse kaynağı `install.sh`.
+- **Yanlış veritabanına bağlanmak sessiz bir arıza.** Hata yalnızca stderr'e
+  düşüyor, istemci `Connection closed` görüyor. Çakışan port başka bir
+  PostgreSQL olduğu için "bağlantı reddedildi" değil "parola yanlış" çıktı,
+  bu da ilk bakışta sırrı suçlatıyor. Sır doğruydu.
+- **`embedder` yokken sunucu `192.168.1.1:11434`'e gidiyordu.** Konteyner
+  ayaktayken ad `172.20.0.6`'ya çözülüyor. Sebebi doğrulanmadı (tahmin: ad
+  compose ağında bulunamayınca sorgu dış DNS'e düşüyor). Günlükte yanıltıcı.
+
+### `docs/mcp.md` düzeltildi
+
+`dist/evomem`'i derleyip kaydetmeyi öneriyordu. Artık kurulu ikiliyi
+(`install.sh` ya da derleyip `~/.local/bin`'e kopyalama) öneriyor, `dist/`'in
+neden kayıt yeri olmadığını iki sebebiyle yazıyor (gitignore, `release.sh`'ın
+`rm -rf dist`'i) ve `CONNECTION_CLOSED` için yeni bir bölüm var: sebebin
+stderr'de olduğu, komutu elle çalıştırmanın onu gösterdiği, ve "parola
+yanlış" hatasının portu başka bir PostgreSQL tutuyor demek olabileceği.
+
+### Açık kalanlar
+
+- **[SEN] Web uygulamasında sunucu adresi** `:8787` kayıtlıysa
+  `http://127.0.0.1:8788` yapılmalı.
+- **Karar gerekebilir:** `evomem mcp` depoya bağlanamayınca handshake'ten önce
+  çıkıyor, bu yüzden ajan sebebi hiç göremiyor. Handshake'i tamamlayıp hatayı
+  tool sonucu olarak vermek sebebi görünür kılar; karşılığında "bağlı ama
+  çalışmıyor" durumu doğar. ADR ister.
