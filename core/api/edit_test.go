@@ -5,10 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/forgeprint/evomem/shared/database"
+	"github.com/forgeprint/evomem/shared/models"
 )
 
 // storedNote puts one note in the store through /ingest and returns the
@@ -232,6 +235,57 @@ func TestEditDoesNotTaintTheNote(t *testing.T) {
 	}
 	if note.Tainted() {
 		t.Error("an edit under the user's own token was marked tainted")
+	}
+}
+
+// Where a note came from, and whether a person endorsed it, are not a client's
+// to say. A body that leaves the marks out does not clear them, one that
+// states them does not set them, and everything else is replaced as before
+// (ADR-0052).
+func TestEditKeepsTheProvenanceTheStoreHolds(t *testing.T) {
+	marks := func(n *models.Note) map[string]any {
+		return map[string]any{
+			"tainted": n.Metadata["tainted"], "origin": n.Metadata["origin"],
+			"was_tainted": n.Metadata["was_tainted"], "endorsed_at": n.Metadata["endorsed_at"],
+		}
+	}
+	bodies := map[string]string{
+		"left out":  `{"metadata":{"colour":"red"}}`,
+		"null":      `{"metadata":null}`,
+		"set false": `{"metadata":{"colour":"red","tainted":false,"origin":"me"}}`,
+		"claimed":   `{"metadata":{"tainted":true,"origin":"x","was_tainted":true,"endorsed_at":"2020-01-01T00:00:00Z"}}`,
+	}
+	for state, prepare := range map[string]func(*models.Note){
+		"tainted":  func(n *models.Note) { n.MarkTainted("jira") },
+		"endorsed": func(n *models.Note) { n.MarkTainted("jira"); n.Endorse(time.Now()) },
+		"own":      func(*models.Note) {},
+	} {
+		for name, body := range bodies {
+			t.Run(state+", "+name, func(t *testing.T) {
+				h, db := newServer(t, fullConfig())
+				n := &models.Note{ProjectID: "evomem", Content: "words", SourceType: models.SourceJira,
+					Metadata: map[string]any{"pinned": true}}
+				prepare(n)
+				if err := db.Create(t.Context(), n); err != nil {
+					t.Fatal(err)
+				}
+				want := marks(n)
+
+				if w := edit(t, h, n.ID, body, token); w.Code != http.StatusOK && name != "null" {
+					t.Fatalf("%d %s", w.Code, w.Body)
+				}
+				got, err := db.Get(t.Context(), n.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(marks(got), want) {
+					t.Errorf("marks are %v, want %v", marks(got), want)
+				}
+				if _, kept := got.Metadata["pinned"]; kept && name != "null" {
+					t.Errorf("the rest of the metadata was not replaced: %v", got.Metadata)
+				}
+			})
+		}
 	}
 }
 

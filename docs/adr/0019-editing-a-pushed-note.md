@@ -1,6 +1,6 @@
 # ADR-0019: An edit reaches the mirror through PUT /notes/{id}
 
-**Status:** accepted · **Date:** 2026-10-09
+**Status:** accepted, amended by [ADR-0052](0052-an-edit-keeps-the-provenance.md) · **Date:** 2026-10-09
 
 ## Context
 

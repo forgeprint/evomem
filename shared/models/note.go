@@ -255,6 +255,27 @@ func (n *Note) Endorse(at time.Time) bool {
 	return true
 }
 
+// provenanceKeys are the marks a client's metadata has no say in: where the
+// content came from, and whether a person stood behind it.
+var provenanceKeys = []string{MetaTainted, MetaOrigin, MetaWasTainted, MetaEndorsedAt}
+
+// ReplaceMetadata sets the note's metadata to m, keeping the provenance the note
+// already has whatever m says about it. Only MarkTainted and Endorse change
+// that (ADR-0052). m is not modified.
+func (n *Note) ReplaceMetadata(m map[string]any) {
+	replaced := make(map[string]any, len(m)+len(provenanceKeys))
+	for k, v := range m {
+		replaced[k] = v
+	}
+	for _, k := range provenanceKeys {
+		delete(replaced, k)
+		if v, ok := n.Metadata[k]; ok {
+			replaced[k] = v
+		}
+	}
+	n.Metadata = replaced
+}
+
 // Endorsed reports whether a person has said they read this content and stood
 // behind it.
 func (n *Note) Endorsed() bool {

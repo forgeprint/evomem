@@ -285,7 +285,10 @@ curl -X PUT "http://127.0.0.1:8765/notes/$id" \
 Both fields are optional and at least one is required: send `content` to
 change the words without restating metadata, or `metadata` alone to change
 what is attached without resending the text. `metadata` **replaces** rather
-than merges.
+than merges. Except `tainted`, `origin`, `was_tainted` and `endorsed_at`: the
+server keeps those as it has them, whatever the body says, because only
+`evomem endorse` clears a warning
+([ADR-0052](adr/0052-an-edit-keeps-the-provenance.md)).
 
 **It changes what a note says, never what it is.** The id, the project, the
 source and `created_at` are ignored if sent; `updated_at` is set by the

@@ -5239,3 +5239,15 @@ tanımlı bir geliştiricinin testleri gerçek PostgreSQL'e yazardı.
 
 **Bulunan, değiştirilmeyen:** `PUT /notes/{id}` metadata'yı bütünüyle
 değiştiriyor, `tainted`'ı içermeyen gövde işareti siler. `durum.md`'de.
+
+---
+
+## 2026-12-22 — Düzenleme köken işaretini silemiyor (ADR-0052)
+
+`PUT /notes/{id}` artık `tainted`, `origin`, `was_tainted` ve `endorsed_at`'ı
+depodaki hâliyle koruyor; gövde ne derse desin. Kullanıcı seçti: işareti
+yalnız `endorse` kaldırır. Ters yön de kapandı: onaylanmadan önce alınmış
+eski bir telefon kopyası düzenlenince onayı geri alabiliyordu.
+
+Test önce yazıldı ve kırmızı görüldü. Kapsam dışı: `transcribed` işareti hâlâ
+düşürülebilir; ADR'de bedel olarak yazılı.
