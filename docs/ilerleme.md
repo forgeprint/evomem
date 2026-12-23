@@ -5291,3 +5291,12 @@ aramasına düşer ve model yanıt vermiş gibi ölçülürdü.
   bakıldı; 11 notun 11'i deneme (en yenisi 2026-10-10). Bunlardan çıkan küme
   yapay kümeden daha az şey ölçer. Gerçek not birikince, kullanıcı doğrular;
   depo herkese açık olduğundan küme commit edilmez.
+
+---
+
+## 2026-12-23 — v0.3.0 hazırlığı
+
+Kullanıcının isteğiyle. Şema 8'de kaldı, yükseltme işi yok. Notlar
+`docs/releases/v0.3.0.md`'de. Dört Dependabot güncellemesi (#48, #49, #50,
+#52) tek dalda birleştirilip birlikte sınandı; #51 Flutter yükseltmesini
+bekliyor (`durum.md` [SEN]).
