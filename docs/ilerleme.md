@@ -5287,5 +5287,7 @@ aramasına düşer ve model yanıt vermiş gibi ölçülürdü.
 - **İki kelimelik gövdeleme testi koşmadı.** Geçici PostgreSQL konteyneri ve
   Snowball'ın Go portunu indiren komut, oturumun izin denetiminden geçmedi.
   ADR-0003'ün Türkçe sözlük cümlesiyle ilgili soru açık.
-- **Gerçek depo kümesi** kullanıcının doğrulamasını istiyor. Depo herkese
-  açık: gerçek notlar ve sorguları buraya commit edilmemeli.
+- **Gerçek depo kümesi kurulamıyor: ortada gerçek not yok.** 2026-12-23'te
+  bakıldı; 11 notun 11'i deneme (en yenisi 2026-10-10). Bunlardan çıkan küme
+  yapay kümeden daha az şey ölçer. Gerçek not birikince, kullanıcı doğrular;
+  depo herkese açık olduğundan küme commit edilmez.
