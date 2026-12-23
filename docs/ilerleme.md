@@ -5251,3 +5251,43 @@ eski bir telefon kopyası düzenlenince onayı geri alabiliyordu.
 
 Test önce yazıldı ve kırmızı görüldü. Kapsam dışı: `transcribed` işareti hâlâ
 düşürülebilir; ADR'de bedel olarak yazılı.
+
+---
+
+## 2026-12-22 — Faz 16: sızıntı oranı ve kesim eğrisi
+
+`scripts/measure-recall.sh`'ın raporuna iki tablo eklendi: tür başına sızan
+yok-konu sorgusu (oran ve sorgu başına not) ile boş dönen yanıtlanabilir
+sorgu; ve yalnız anlamla bulunan isabetlere kesim noktası kaydıkça geri
+çağırma, sızıntı, boş oranı. Hesap `TestAtCutoff` ile modelsiz sınanıyor.
+
+Ölçüm: snowflake-arctic-embed2:568m, 1024 boyut, 28 not, 54 sorgu, k=5,
+taban 0.25. Compose'daki `embedder`'a aynı ağdan, geçici bir konteynerle.
+
+| Kesim | Geri çağırma | Sızan | Boş |
+| - | - | - | - |
+| 0.25 | 0.850 | %57 | %12 |
+| 0.30 | 0.713 | %29 | %25 |
+| 0.35 | 0.688 | %21 | %28 |
+| 0.40 | 0.613 | %7 | %35 |
+| 0.45 | 0.537 | %0 | %42 |
+
+Eski sayılar aynen çıktı: ADR-0043 kümesinde hibrit 0.739, yok-konuda 11
+isabet, 11'i yalnız anlamla. Yeni olan bedelin kendisi: sızıntıyı sıfırlayan
+kesim, yanıtlanabilir sorguların %42'sini boş bırakıyor. ADR-0046'nın
+"eşik ayırmıyor" sonucu duruyor; varsayılan değişmedi. 14 yok-konu
+sorgusunda bir sorgu 7 puan, küçük farklar gürültü.
+
+Ölçüm artık her sorguyu modele bir kez soruyor. Öncesinde aynı sorgu birkaç
+kez gömülüyordu; ayrıca zaman aşımına uğrayan bir çağrı sessizce kelime
+aramasına düşer ve model yanıt vermiş gibi ölçülürdü.
+
+### Yapılmayanlar
+
+- **İki kelimelik gövdeleme testi koşmadı.** Geçici PostgreSQL konteyneri ve
+  Snowball'ın Go portunu indiren komut, oturumun izin denetiminden geçmedi.
+  ADR-0003'ün Türkçe sözlük cümlesiyle ilgili soru açık.
+- **Gerçek depo kümesi kurulamıyor: ortada gerçek not yok.** 2026-12-23'te
+  bakıldı; 11 notun 11'i deneme (en yenisi 2026-10-10). Bunlardan çıkan küme
+  yapay kümeden daha az şey ölçer. Gerçek not birikince, kullanıcı doğrular;
+  depo herkese açık olduğundan küme commit edilmez.

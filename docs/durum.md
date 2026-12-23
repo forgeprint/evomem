@@ -7,7 +7,7 @@ var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 Son güncelleme: 2026-12-22 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
-(2026-12-14: #42–#47 birleşti; 2026-12-22: #53–#55). **Faz 14–25 sıralandı**
+(2026-12-14: #42–#47 birleşti; 2026-12-22/23: #53–#57). **Faz 14–25 sıralandı**
 (2026-12-14); Faz 14 ve Faz 15'in testleri yapıldı, ötekilerin kararı
 verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
@@ -35,7 +35,7 @@ iki kutu (arka planda kayıt, paylaşım menüsü) kararı bekliyor.
 | 13 Uzun notlar, model olmadan geri çağırma | kod işleri tamam (ADR-0045), `main`'de; 1a [SEN] |
 | 14 MCP uyum denetimi, `instructions` | kod işleri tamam (ADR-0051); stdio iptali karar bekliyor (ADR-0040) |
 | 15 Köken regresyonu ve miras | testler tamam; miras, istem işareti ve zehirleme düzeneği karar bekliyor (ADR-0009) |
-| 16 Geri çağırma ölçümü | başlamadı; karar istemez |
+| 16 Geri çağırma ölçümü | rapor satırları tamam; gerçek depo kümesi gerçek not bekliyor (11 notun 11'i deneme); çekim/çeviri çiftleri ve deneyler açık |
 | 17 Türkçe normalleştirme | başlamadı; Faz 16'nın testine ve ADR-0003 kararına bağlı |
 | 18 Düzeltme geçmişi, "yerini alır" | başlamadı; önce karar (ADR-0012/0019/0020, ADR-0013/0042) |
 | 19 Notlar MCP kaynağı olarak | başlamadı; önce yeni ADR |
