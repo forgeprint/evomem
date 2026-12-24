@@ -5300,3 +5300,13 @@ Kullanıcının isteğiyle. Şema 8'de kaldı, yükseltme işi yok. Notlar
 `docs/releases/v0.3.0.md`'de. Dört Dependabot güncellemesi (#48, #49, #50,
 #52) tek dalda birleştirilip birlikte sınandı; #51 Flutter yükseltmesini
 bekliyor (`durum.md` [SEN]).
+
+### v0.3.0 yayınlandı
+
+#58 birleşti, `main`'in ağacı sınanan ağaçla aynıydı, etiket atıldı. `release`
+ve `image` geçti; darwin-arm64'ün özeti tuttu, ikilinin ve imajın
+attestation'ı doğrulandı. v0.3.0'ın yazdığı depoyu v0.2.0 açıp okudu. Taslağın
+notları `docs/releases/v0.3.0.md` ile değiştirilip yayınlandı.
+
+Bu makinede: `~/.local/bin/evomem` v0.3.0 (`install.sh` ile), `server` ve
+`web` konteynerleri aynı koddan derlendi, öncesinde PostgreSQL dökümü alındı.

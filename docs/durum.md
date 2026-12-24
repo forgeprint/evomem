@@ -4,10 +4,10 @@ Bu dosya **her oturum sonunda üzerine yazılır**: işler şu an nerede, sırad
 var. Biten işin anlatısı burada durmaz — o `ilerleme.md`'de ve ilgili
 `adr/` kaydındadır. Bir madde "tamam" olduğunda buradan silinir.
 
-Son güncelleme: 2026-12-22 · Sürüm: **v0.2.0 yayında** (2026-12-14); imaj GHCR'de public
+Son güncelleme: 2026-12-23 · Sürüm: **v0.3.0 yayında** (2026-12-23); imaj GHCR'de public
 
 **Faz 6–13'ün kod işleri `main`'de** (d5014f8, 2026-12-13). Açık PR yok
-(2026-12-14: #42–#47 birleşti; 2026-12-22/23: #53–#57). **Faz 14–25 sıralandı**
+(2026-12-14: #42–#47 birleşti; 2026-12-22/23: #53–#58). **Faz 14–25 sıralandı**
 (2026-12-14); Faz 14 ve Faz 15'in testleri yapıldı, ötekilerin kararı
 verilmedi.
 `main`'in CI'ı yeşil: `go`, `crosscheck`, `flutter`, `race`, `postgres`.
